@@ -1,0 +1,35 @@
+/* ============================================================
+   IRIS 设计系统 · 设计令牌
+   所有颜色、圆角、阴影只能从这里取值，不要在组件里写死色值。
+   风格：浅蓝灰白、细线、纸面感、塔台工作台。
+   改这里等于改整个产品，改之前先看 design-system/README.md。
+   ============================================================ */
+:root {
+  --bg: #F3F5FA;
+  --surface: #FFFFFF;
+  --surface-2: #FAFBFD;
+  --surface-3: #F0F3F8;
+  --ink: #1D2129;
+  --ink-2: #4E5969;
+  --ink-3: #7A8494;
+  --line: #E4E8F0;
+  --line-2: #CBD3E0;
+  --blue: #2E6BD6;
+  --blue-deep: #1D4FA0;
+  --blue-soft: #EEF3FD;
+  --blue-line: #B9CDF3;
+  --green: #0E9F5B;
+  --green-soft: #E9F8F0;
+  --amber: #B96A00;
+  --amber-soft: #FFF6E6;
+  --red: #D93026;
+  --red-soft: #FDEDEB;
+  --shadow-1: 0 1px 2px rgba(29, 33, 41, .05);
+  --shadow-2: 0 10px 30px rgba(29, 33, 41, .10);
+  --shadow-3: 0 24px 80px rgba(8, 12, 18, .45);
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 12px;
+  --mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+}

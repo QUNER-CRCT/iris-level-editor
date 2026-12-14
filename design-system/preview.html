@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRIS 设计系统 · 组件总览</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='1' y='1' width='24' height='24' rx='6' fill='%232E6BD6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  /* 本页专用排版，不属于设计系统 */
+  body { overflow: auto; background: var(--bg); }
+  .doc { max-width: 1080px; margin: 0 auto; padding: 40px 32px 96px; }
+  .doc-head { margin-bottom: 32px; }
+  .doc-title { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  .doc-sub { margin-top: 8px; font-size: 13.5px; color: var(--ink-3); }
+  .doc-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+  .doc-nav a {
+    padding: 5px 10px; border: 1px solid var(--line); border-radius: 99px;
+    background: var(--surface); color: var(--ink-2); font-size: 12.5px; text-decoration: none;
+  }
+  .doc-nav a:hover { border-color: var(--blue-line); color: var(--blue-deep); }
+  .sec { margin-top: 40px; }
+  .sec-title { font-size: 14px; font-weight: 600; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .sec-note { margin-top: 10px; font-size: 12.5px; color: var(--ink-3); }
+  .grid { display: grid; gap: 16px; margin-top: 16px; }
+  .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .card-label { margin-bottom: 10px; font: 500 11.5px/1 var(--mono); color: var(--ink-3); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .swatch { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-2); }
+  .swatch i { width: 30px; height: 30px; flex: none; border-radius: 6px; border: 1px solid var(--line); }
+  .swatch code { font: 400 11.5px/1 var(--mono); color: var(--ink-3); }
+  .type-row { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .type-row:last-child { border-bottom: 0; }
+  .type-tag { width: 84px; flex: none; font: 400 11px/1 var(--mono); color: var(--ink-3); }
+  .icon-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .icon-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 12px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--ink-2);
+  }
+  .icon-cell span { font: 400 10.5px/1 var(--mono); color: var(--ink-3); }
+  .modal-demo { position: relative; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <div class="doc-head">
+    <div class="doc-title">IRIS 设计系统</div>
+    <div class="doc-sub">关卡编辑器与运行端共用的视觉语言。改这里会影响产品全部界面，改法见 README.md。</div>
+    <div class="doc-nav">
+      <a href="#color">颜色</a><a href="#type">字号</a><a href="#shape">形状</a>
+      <a href="#button">按钮</a><a href="#form">表单</a><a href="#state">状态</a>
+      <a href="#overlay">弹窗与提示</a><a href="#data">清单与卡片</a><a href="#icon">图标</a>
+    </div>
+  </div>
+
+  <section class="sec" id="color">
+    <div class="sec-title">颜色</div>
+    <div class="sec-note">蓝只用于「选中 / 主操作 / 聚焦」，语义色只在有语义时出现。</div>
+    <div class="grid grid-4">
+      <div class="card stack">
+        <div class="card-label">SURFACE</div>
+        <div class="swatch"><i style="background:var(--bg)"></i><div>页面底<br><code>--bg</code></div></div>
+        <div class="swatch"><i style="background:var(--surface)"></i><div>面板<br><code>--surface</code></div></div>
+        <div class="swatch"><i style="background:var(--surface-2)"></i><div>次级面<br><code>--surface-2</code></div></div>
+        <div class="swatch"><i style="background:var(--surface-3)"></i><div>三级面<br><code>--surface-3</code></div></div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">INK</div>
+        <div class="swatch"><i style="background:var(--ink)"></i><div>主文字<br><code>--ink</code></div></div>
+        <div class="swatch"><i style="background:var(--ink-2)"></i><div>正文<br><code>--ink-2</code></div></div>
+        <div class="swatch"><i style="background:var(--ink-3)"></i><div>辅助<br><code>--ink-3</code></div></div>
+        <div class="swatch"><i style="background:var(--line)"></i><div>分隔线<br><code>--line</code></div></div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">ACCENT</div>
+        <div class="swatch"><i style="background:var(--blue)"></i><div>强调<br><code>--blue</code></div></div>
+        <div class="swatch"><i style="background:var(--blue-deep)"></i><div>按下<br><code>--blue-deep</code></div></div>
+        <div class="swatch"><i style="background:var(--blue-soft)"></i><div>浅底<br><code>--blue-soft</code></div></div>
+        <div class="swatch"><i style="background:var(--blue-line)"></i><div>浅描边<br><code>--blue-line</code></div></div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">SEMANTIC</div>
+        <div class="swatch"><i style="background:var(--green)"></i><div>通过<br><code>--green</code></div></div>
+        <div class="swatch"><i style="background:var(--amber)"></i><div>提醒<br><code>--amber</code></div></div>
+        <div class="swatch"><i style="background:var(--red)"></i><div>错误<br><code>--red</code></div></div>
+        <div class="swatch"><i style="background:var(--surface-3)"></i><div>禁用<br><code>opacity .4</code></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="type">
+    <div class="sec-title">字号层级</div>
+    <div class="sec-note">只有三档。层级不够就删信息，不要加第四档字号。</div>
+    <div class="card" style="margin-top:16px">
+      <div class="type-row"><span class="type-tag">14 / 600</span><span style="font-size:14px;font-weight:600">MU5153 进近请求</span></div>
+      <div class="type-row"><span class="type-tag">13.5 / 400</span><span style="font-size:13.5px">机组报告：距本场 12 海里，高度 1200 米，请求进近着陆。</span></div>
+      <div class="type-row"><span class="type-tag">12.5 / 400</span><span class="hint-text">匹配阈值低于 55% 时，不同指令之间容易误判。</span></div>
+      <div class="type-row"><span class="type-tag">mono 11.5</span><span class="mono" style="font-size:11.5px;color:var(--ink-3)">0:00 — 3.1s · 8 个选项</span></div>
+    </div>
+  </section>
+
+  <section class="sec" id="shape">
+    <div class="sec-title">形状与阴影</div>
+    <div class="grid grid-3" style="margin-top:16px">
+      <div class="card"><div class="card-label">RADIUS</div><div class="row">
+        <div style="width:64px;height:40px;background:var(--surface);border:1px solid var(--line-2);border-radius:6px"></div>
+        <div style="width:64px;height:40px;background:var(--surface);border:1px solid var(--line-2);border-radius:8px"></div>
+        <div style="width:64px;height:40px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px"></div>
+      </div></div>
+      <div class="card"><div class="card-label">ELEVATION</div><div class="row">
+        <div style="width:64px;height:40px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow-1)"></div>
+        <div style="width:64px;height:40px;background:#fff;border-radius:6px;box-shadow:var(--shadow-2)"></div>
+      </div></div>
+      <div class="card"><div class="card-label">SELECTED</div><div class="row">
+        <div style="width:64px;height:40px;background:#fff;border:1px solid var(--line);border-radius:6px"></div>
+        <div style="width:64px;height:40px;background:#fff;border:1px solid var(--blue);border-radius:6px;box-shadow:0 0 0 3px rgba(46,107,214,.14)"></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="sec" id="button">
+    <div class="sec-title">按钮</div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-label">VARIANT · 一个视图只放一个 primary</div>
+        <div class="row">
+          <button class="btn">次要操作</button>
+          <button class="btn btn-primary">主操作</button>
+          <button class="btn btn-danger">删除</button>
+          <button class="btn btn-ghost">幽灵</button>
+          <button class="btn" disabled>禁用</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">SIZE · 图标按钮</div>
+        <div class="row">
+          <button class="btn btn-sm"><span class="btn-icon" data-icon="plus"></span><span>添加</span></button>
+          <button class="btn btn-sm"><span class="btn-icon" data-icon="play"></span><span>试玩</span></button>
+          <button class="icon-btn" title="撤销" aria-label="撤销"><span class="btn-icon" data-icon="undo"></span></button>
+          <button class="icon-btn icon-btn-sm" title="删除" aria-label="删除"><span class="btn-icon" data-icon="trash"></span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="form">
+    <div class="sec-title">表单</div>
+    <div class="grid grid-2">
+      <div class="card stack">
+        <div class="card-label">FIELD</div>
+        <div class="field">
+          <div class="field-label"><span>标题</span><span class="counter">11 / 20</span></div>
+          <input class="input" value="MU5153 进近请求">
+        </div>
+        <div class="field">
+          <div class="field-label"><span>理想语句</span><span class="counter is-warn">38 / 32</span></div>
+          <input class="input" value="许可 ILS 进近，跑道 05">
+        </div>
+        <div class="field">
+          <div class="field-label"><span>跳转目标</span></div>
+          <select class="select"><option>判定：指令正确</option><option>判定：指令不适用</option></select>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">SEGMENTED / RANGE / TEXTAREA</div>
+        <div class="segmented">
+          <button class="is-on">TTS</button><button>预置音频</button><button>无</button>
+        </div>
+        <div class="field">
+          <div class="field-label"><span>匹配阈值</span><span class="counter">75%</span></div>
+          <div class="range-row"><input type="range" min="0.5" max="0.95" step="0.01" value="0.75"></div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span>正文</span><span class="counter">71 / 220</span></div>
+          <textarea class="textarea" style="min-height:70px">本场条件：风向 050°、风速 4 米/秒。</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="state">
+    <div class="sec-title">状态与反馈</div>
+    <div class="grid grid-3">
+      <div class="card stack">
+        <div class="card-label">TEXT</div>
+        <div class="hint-text">中性说明，能删就删。</div>
+        <div class="warn-text">提醒：选项超过 4 个需要分页。</div>
+        <div class="danger-text">错误：选项没有跳转目标。</div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">BADGE</div>
+        <div class="row">
+          <span class="issue-count">3</span>
+          <span class="issue-count is-ok">0</span>
+        </div>
+        <div class="hint-text">计数徽章用在「校验」按钮里：有错误为红，清零为绿。纯文字状态（已保存 / 保存中）属于顶栏，不在设计系统内。</div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">KBD</div>
+        <div class="kbd-row"><span>撤销 / 重做</span><span><span class="kbd">Ctrl</span> + <span class="kbd">Z</span></span></div>
+        <div class="kbd-row"><span>导出</span><span><span class="kbd">Ctrl</span> + <span class="kbd">S</span></span></div>
+        <div class="kbd-row"><span>取消连线</span><span><span class="kbd">Esc</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="overlay">
+    <div class="sec-title">弹窗与提示</div>
+    <div class="grid grid-2">
+      <div class="card modal-demo">
+        <div class="card-label">MODAL · 440px</div>
+        <div class="modal" style="max-height:none">
+          <div class="modal-head">
+            <div style="flex:1;min-width:0">
+              <div class="modal-title">删除节点</div>
+              <div class="modal-sub">删除「MU5153 进近请求」？指向它的连线会一并清除。</div>
+            </div>
+            <button class="icon-btn modal-close" aria-label="关闭"><span class="btn-icon" data-icon="close"></span></button>
+          </div>
+          <div class="modal-body"><div class="hint-text">删除后可用 Ctrl + Z 撤销。</div></div>
+          <div class="modal-foot">
+            <button class="btn">取消</button>
+            <button class="btn btn-danger">删除</button>
+          </div>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="card-label">TOAST</div>
+        <div class="toast"><span class="toast-dot"></span><span>已导出 tower_approach_01.json</span></div>
+        <div class="toast is-ok"><span class="toast-dot"></span><span>校验通过，没有发现问题。</span></div>
+        <div class="toast is-error"><span class="toast-dot"></span><span>麦克风被拒绝，请允许麦克风权限。</span></div>
+        <div class="hint-text">Toast 2.6 秒自动消失，不承载需要确认的信息。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="data">
+    <div class="sec-title">清单与卡片</div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-label">ISSUE LIST</div>
+        <div class="issue-list">
+          <div class="issue-row"><span class="issue-dot is-error"></span><span class="issue-main">
+            <span class="issue-msg">选项「语音发布指令」没有跳转目标。</span>
+            <span class="issue-loc">n_request · opt_b7x2</span></span><span class="issue-go">定位</span></div>
+          <div class="issue-row"><span class="issue-dot is-warn"></span><span class="issue-main">
+            <span class="issue-msg">选项超过 4 个，需要换行或分页。</span>
+            <span class="issue-loc">n_request</span></span><span class="issue-go">定位</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">PRESET CARD</div>
+        <div class="preset-grid">
+          <div class="preset-card"><span class="preset-name"><span class="btn-icon" data-icon="dialog"></span>弹窗进入</span>
+            <span class="preset-desc">面板淡入并轻微上移。</span><span class="preset-meta">0.4s · UI</span></div>
+          <div class="preset-card"><span class="preset-name"><span class="btn-icon" data-icon="film"></span>飞机进近</span>
+            <span class="preset-desc">由远及近，对齐跑道中线。</span><span class="preset-meta">12s · 场景</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card">
+        <div class="card-label">HELP STEP</div>
+        <div class="help-list">
+          <div class="help-step"><span class="help-num">1</span><div>
+            <div class="help-step-title">编排流程</div>
+            <div class="help-step-text">添加对话与结局节点，拖动节点右侧圆点完成连线。</div></div></div>
+          <div class="help-step"><span class="help-num">2</span><div>
+            <div class="help-step-title">写弹窗与选项</div>
+            <div class="help-step-text">编辑标题、正文与选项，给选项挂场景动画和跳转目标。</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="icon">
+    <div class="sec-title">图标</div>
+    <div class="sec-note">1.8 描边、24 网格、无填充。JS 用 <code>IRIS_ICON('mic', 14)</code>，HTML 用 <code>data-icon</code>。</div>
+    <div class="icon-wall" id="iconWall" style="margin-top:16px"></div>
+  </section>
+
+</div>
+
+<script src="icons.js"></script>
+<script>
+  var names = ['check','alert','plus','play','stop','upload','download','dialog','flag','layout',
+    'mic','micOff','volume','volumeOff','trash','link','close','undo','redo','arrowLeft',
+    'chevronRight','text','timer','film','layers','help','restart','target','spark','grip','plane'];
+  document.getElementById('iconWall').innerHTML = names.map(function (n) {
+    return '<div class="icon-cell">' + window.IRIS_ICON(n, 20) + '<span>' + n + '</span></div>';
+  }).join('');
+  window.IRIS_MOUNT_ICONS(document);
+</script>
+</body>
+</html>

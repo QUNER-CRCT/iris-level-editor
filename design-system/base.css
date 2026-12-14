@@ -1,0 +1,29 @@
+/* ============================================================
+   IRIS 设计系统 · 基础层
+   重置、排版基线、选区、滚动条。
+   除 html/body 高度外不提供布局，布局属于各产品自己那一层。
+   ============================================================ */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  font: 400 13.5px/1.6 var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+input, textarea, select { outline: none; }
+svg { display: block; }
+
+::selection { background: var(--blue-line); color: var(--ink); }
+
+/* 滚动条 */
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #C9D1DF; border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: #AEB9CB; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRIS 关卡编辑器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='1' y='1' width='24' height='24' rx='6' fill='%232E6BD6'/%3E%3Cpath d='M13 22V13' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-dasharray='2.4 2.4'/%3E%3Cpath d='M13 4v7M8.5 8.2h9' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="design-system/tokens.css">
+<link rel="stylesheet" href="design-system/base.css">
+<link rel="stylesheet" href="design-system/components.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 26 26" width="26" height="26">
+        <rect x="1" y="1" width="24" height="24" rx="6" fill="var(--blue)"/>
+        <path d="M13 22 L13 13" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.4 2.4"/>
+        <path d="M13 4 L13 11 M8.5 8.2 L17.5 8.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span class="brand-name">关卡编辑器</span>
+  </div>
+
+  <div class="mission-title">
+    <input id="missionTitle" type="text" spellcheck="false" aria-label="关卡名称">
+    <span id="saveStatus" class="save-status">本地草稿</span>
+  </div>
+
+  <div class="topbar-actions">
+    <button id="btnUndo" class="icon-btn" title="撤销 (Ctrl+Z)" aria-label="撤销"></button>
+    <button id="btnRedo" class="icon-btn" title="重做 (Ctrl+Y)" aria-label="重做"></button>
+    <span class="topbar-divider"></span>
+    <button id="btnValidate" class="btn btn-ghost" title="运行载入校验">
+      <span class="btn-icon" data-icon="check"></span><span>校验</span><span id="issueCount" class="issue-count" hidden>0</span>
+    </button>
+    <button id="btnImport" class="btn btn-ghost"><span class="btn-icon" data-icon="upload"></span><span>导入</span></button>
+    <button id="btnExport" class="btn btn-ghost"><span class="btn-icon" data-icon="download"></span><span>导出</span></button>
+    <button id="btnAsr" class="icon-btn" title="语音识别设置" aria-label="语音识别设置"><span class="btn-icon" data-icon="mic"></span></button>
+    <button id="btnTts" class="icon-btn" title="语音合成设置" aria-label="语音合成设置"><span class="btn-icon" data-icon="volume"></span></button>
+    <button id="btnPreview" class="btn btn-primary"><span class="btn-icon" data-icon="play"></span><span>试玩</span></button>
+    <button id="btnHelp" class="icon-btn" title="使用说明" aria-label="使用说明">?</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="rail">
+    <div class="rail-head">
+      <span class="rail-title">关卡大纲</span>
+      <button id="btnNewMission" class="icon-btn icon-btn-sm" title="新建关卡" aria-label="新建关卡">+</button>
+    </div>
+    <div id="outline" class="outline"></div>
+    <div class="rail-foot">
+      <div class="rail-stat">
+        <span id="statNodes">0 个节点</span>
+        <span id="statOptions">0 个选项</span>
+      </div>
+      <button id="btnAutoLayout" class="btn btn-ghost btn-block"><span class="btn-icon" data-icon="layout"></span><span>自动排版</span></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="view-bar">
+      <div class="segmented" id="viewSwitch">
+        <button data-view="flow" class="is-on">流程</button>
+        <button data-view="tower">塔台界面</button>
+        <button data-view="ground">地面路径</button>
+      </div>
+      <span class="view-note" id="viewNote">编排对话与分支</span>
+    </div>
+    <div class="view-body">
+      <div class="view-flow" id="flowView">
+        <section class="graph-pane">
+          <div class="pane-head">
+            <div class="pane-title">流程</div>
+            <div class="graph-tools">
+              <button id="btnAddDialog" class="btn btn-ghost btn-sm"><span class="btn-icon" data-icon="plus"></span><span>对话节点</span></button>
+              <button id="btnAddEnd" class="btn btn-ghost btn-sm"><span class="btn-icon" data-icon="flag"></span><span>结局节点</span></button>
+              <span class="zoom-group">
+                <button id="btnZoomOut" class="icon-btn icon-btn-sm" title="缩小" aria-label="缩小">−</button>
+                <button id="btnZoomReset" class="zoom-value" title="重置为 100%">100%</button>
+                <button id="btnZoomIn" class="icon-btn icon-btn-sm" title="放大" aria-label="放大">+</button>
+                <button id="btnFit" class="btn btn-ghost btn-sm" title="适配画布">适配</button>
+              </span>
+            </div>
+          </div>
+          <div class="graph-viewport" id="graphViewport">
+            <div class="graph-world" id="graphWorld">
+              <svg id="edgeLayer" width="4000" height="2600" aria-hidden="true">
+                <defs>
+                  <marker id="arrow-neutral" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+                    <path d="M1 1 L7 4 L1 7 Z" fill="#B7C1D2"/>
+                  </marker>
+                  <marker id="arrow-active" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+                    <path d="M1 1 L7 4 L1 7 Z" fill="#2E6BD6"/>
+                  </marker>
+                </defs>
+              </svg>
+              <div id="nodeLayer"></div>
+            </div>
+            <div class="graph-empty" id="graphEmpty" hidden>
+              <div class="empty-title">还没有节点</div>
+              <div class="empty-text">从上方添加一个对话节点开始。</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="timeline-pane" id="timelinePane"></section>
+      </div>
+
+      <section class="tower-pane" id="towerView" hidden></section>
+      <section class="ground-pane" id="groundView" hidden></section>
+    </div>
+  </main>
+
+  <aside class="inspector-pane" id="inspector"></aside>
+</div>
+
+<input id="fileInput" type="file" accept="application/json,.json" hidden>
+<div id="previewRoot"></div>
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toast-root"></div>
+
+<script src="design-system/icons.js"></script>
+<script src="js/tts.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/presets.js"></script>
+<script src="js/model.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/tower.js"></script>
+<script src="js/ground.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/inspector.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/preview.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
