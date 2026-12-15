@@ -1,0 +1,72 @@
+{
+  "schema": "iris.mission/0.4",
+  "id": "legacy_voice_01",
+  "title": "旧版语音节点",
+  "presetLib": "iris.presets/0.2",
+  "start": "n_ask",
+  "nodes": [
+    {
+      "id": "n_ask",
+      "type": "dialog",
+      "x": 0,
+      "y": 0,
+      "title": "进近请求",
+      "body": "请口述你发布的指令。",
+      "tts": { "mode": "none", "voice": "", "rate": 1, "pitch": 1, "volume": 1, "clip": "" },
+      "enter": [],
+      "options": [
+        {
+          "id": "opt_voice",
+          "label": "口述回答",
+          "judge": "neutral",
+          "input": { "type": "voice", "expect": "许可 ILS 进近" },
+          "actions": [{ "type": "goto", "target": "n_ok" }]
+        },
+        {
+          "id": "opt_wrong",
+          "label": "答错",
+          "judge": "wrong",
+          "actions": [{ "type": "goto", "target": "n_miss" }]
+        }
+      ]
+    },
+    {
+      "id": "n_ok",
+      "type": "dialog",
+      "x": 300,
+      "y": 0,
+      "title": "判定正确",
+      "body": "指令正确。",
+      "tts": { "mode": "none", "voice": "", "rate": 1, "pitch": 1, "volume": 1, "clip": "" },
+      "enter": [],
+      "options": [
+        { "id": "o_ok_end", "label": "结束训练", "judge": "neutral", "actions": [{ "type": "goto", "target": "n_end" }] }
+      ]
+    },
+    {
+      "id": "n_miss",
+      "type": "dialog",
+      "x": 300,
+      "y": 200,
+      "title": "判定不适用",
+      "body": "指令不适用。",
+      "tts": { "mode": "none", "voice": "", "rate": 1, "pitch": 1, "volume": 1, "clip": "" },
+      "enter": [],
+      "options": [
+        { "id": "o_miss_end", "label": "结束训练", "judge": "neutral", "actions": [{ "type": "goto", "target": "n_end" }] }
+      ]
+    },
+    {
+      "id": "n_end",
+      "type": "end",
+      "x": 600,
+      "y": 0,
+      "title": "训练结束",
+      "body": "训练结束。",
+      "result": "pass",
+      "tts": { "mode": "none", "voice": "", "rate": 1, "pitch": 1, "volume": 1, "clip": "" },
+      "enter": [],
+      "options": []
+    }
+  ]
+}

@@ -11,9 +11,17 @@ import sys
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib import error, request
+from urllib.parse import unquote
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TTS_URL = "https://openspeech.bytedance.com/api/v1/tts"
+
+# 只放行前端实际用到的静态资源：源码、文档、仓库文件（.git*）一律不对外提供
+STATIC_EXTENSIONS = {
+    ".html", ".css", ".js", ".json", ".svg", ".png", ".jpg", ".jpeg", ".gif",
+    ".webp", ".ico", ".woff", ".woff2", ".ttf", ".mp3", ".wav", ".map",
+}
+DENY_DIRS = {"__pycache__", "test"}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -27,6 +35,39 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if self.path.startswith("/api/"):
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+
+    def translate_path(self, path):
+        translated = super().translate_path(path)
+        root = os.path.realpath(ROOT)
+        target = os.path.realpath(translated)
+        # 越界路径（含指向仓库外的符号链接）按不存在处理
+        if target != root and not target.startswith(root + os.sep):
+            return os.path.join(root, ".forbidden")
+        return translated
+
+    def static_allowed(self, path):
+        rel = unquote(path.split("?", 1)[0].split("#", 1)[0]).lstrip("/")
+        parts = [part for part in rel.split("/") if part]
+        for part in parts:
+            if part.startswith(".") or part in DENY_DIRS:
+                return False
+        if not parts:
+            return True
+        target = self.translate_path(path)
+        if os.path.isdir(target):
+            return True
+        return os.path.splitext(target)[1].lower() in STATIC_EXTENSIONS
+
+    def send_head(self):
+        if not self.static_allowed(self.path):
+            self.send_error(403, "Forbidden")
+            return None
+        return super().send_head()
+
+    def list_directory(self, path):
+        # 不提供目录列表，避免暴露仓库里的文件名
+        self.send_error(404, "Not Found")
+        return None
 
     def send_json(self, code, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")

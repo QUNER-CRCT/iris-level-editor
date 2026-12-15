@@ -13,6 +13,16 @@
   var TOWER_PHASES = ['进近', '建立 ILS', '接地', '脱离跑道', '已脱离', '等待'];
   var TOWER_THEMES = ['navy', 'slate', 'ice'];
 
+  // 版本号唯一真源：mission.json 的 schema、动画预设库、localStorage 存档
+  var VERSION = {
+    mission: 'iris.mission/0.5',
+    presets: 'iris.presets/0.2',
+    storage: 'iris.level.editor.v04'
+  };
+
+  // id 会拼进 HTML 属性和 localStorage key，导入时只接受安全字符
+  var ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
   // 节点 / 选项上的屏幕补丁只允许改这些字段，避免和 Unity 的 TowerScreenState 漂移
   var SCREEN_PATCH_FIELDS = [
     { key: 'phase', label: '阶段', type: 'select' },
@@ -24,6 +34,7 @@
     { key: 'runway', label: '跑道', type: 'text', max: 4 },
     { key: 'callsign', label: '航班号', type: 'text', max: 8 }
   ];
+  var SCREEN_PATCH_KEYS = SCREEN_PATCH_FIELDS.map(function (f) { return f.key; });
 
   // 飞机接地后的地面路径类型，仅用于编辑与显示，运行端按关键帧顺序播放
   var GROUND_KINDS = [
@@ -43,6 +54,32 @@
   }
 
   function letter(i) { return String.fromCharCode(65 + (i % 26)); }
+
+  function isValidId(id) { return typeof id === 'string' && ID_PATTERN.test(id); }
+
+  function freshId(prefix, used) {
+    var id = uid(prefix);
+    while (used && used[id]) id = uid(prefix);
+    if (used) used[id] = true;
+    return id;
+  }
+
+  function copyValue(v) {
+    if (v === undefined) return undefined;
+    if (v === null || typeof v !== 'object') return v;
+    return clone(v);
+  }
+
+  /* 归一化只补齐/收紧已知字段；未知字段原样带过去，保证导入导出幂等 */
+  function keepUnknown(src, out, known) {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+    Object.keys(src).forEach(function (key) {
+      if (known.indexOf(key) >= 0) return;
+      if (src[key] === undefined) return;
+      out[key] = copyValue(src[key]);
+    });
+    return out;
+  }
 
   function isVoiceNode(n) {
     return !!(n && n.type !== 'end' && n.answer === 'voice');
@@ -135,7 +172,7 @@
 
   function normalizeTowerRow(raw) {
     var r = raw || {};
-    return {
+    var out = {
       callsign: r.callsign == null ? '' : String(r.callsign),
       type: r.type == null ? '' : String(r.type),
       destination: r.destination == null ? 'ZUH' : String(r.destination),
@@ -143,6 +180,7 @@
       status: r.status == null ? '' : String(r.status),
       gate: r.gate == null ? '' : String(r.gate)
     };
+    return keepUnknown(r, out, ['callsign', 'type', 'destination', 'plan', 'status', 'gate']);
   }
 
   function normalizeTower(raw) {
@@ -155,33 +193,37 @@
     var phase = TOWER_PHASES.indexOf(r.phase) >= 0 ? r.phase : d.radar.phase;
     var rows = Array.isArray(b.rows) ? b.rows.slice(0, 7).map(normalizeTowerRow) : d.board.rows;
 
-    return {
-      theme: theme,
-      radar: {
-        enabled: r.enabled == null ? true : !!r.enabled,
-        seat: r.seat == null ? d.radar.seat : String(r.seat),
-        mode: r.mode == null ? d.radar.mode : String(r.mode),
-        tag: r.tag == null ? d.radar.tag : String(r.tag),
-        callsign: r.callsign == null ? d.radar.callsign : String(r.callsign),
-        aircraftType: r.aircraftType == null ? d.radar.aircraftType : String(r.aircraftType),
-        route: r.route == null ? d.radar.route : String(r.route),
-        altitudeM: numOr(r.altitudeM, d.radar.altitudeM),
-        speedKmh: numOr(r.speedKmh, d.radar.speedKmh),
-        runway: r.runway == null ? d.radar.runway : String(r.runway),
-        wind: r.wind == null ? d.radar.wind : String(r.wind),
-        visibility: r.visibility == null ? d.radar.visibility : String(r.visibility),
-        phase: phase,
-        statusLine: r.statusLine == null ? d.radar.statusLine : String(r.statusLine),
-        caution: !!r.caution,
-        bearingDeg: numOr(r.bearingDeg, d.radar.bearingDeg),
-        rangeNm: numOr(r.rangeNm, d.radar.rangeNm)
-      },
-      board: {
-        enabled: b.enabled == null ? true : !!b.enabled,
-        title: b.title == null ? d.board.title : String(b.title),
-        rows: rows
-      }
+    var radar = {
+      enabled: r.enabled == null ? true : !!r.enabled,
+      seat: r.seat == null ? d.radar.seat : String(r.seat),
+      mode: r.mode == null ? d.radar.mode : String(r.mode),
+      tag: r.tag == null ? d.radar.tag : String(r.tag),
+      callsign: r.callsign == null ? d.radar.callsign : String(r.callsign),
+      aircraftType: r.aircraftType == null ? d.radar.aircraftType : String(r.aircraftType),
+      route: r.route == null ? d.radar.route : String(r.route),
+      altitudeM: numOr(r.altitudeM, d.radar.altitudeM),
+      speedKmh: numOr(r.speedKmh, d.radar.speedKmh),
+      runway: r.runway == null ? d.radar.runway : String(r.runway),
+      wind: r.wind == null ? d.radar.wind : String(r.wind),
+      visibility: r.visibility == null ? d.radar.visibility : String(r.visibility),
+      phase: phase,
+      statusLine: r.statusLine == null ? d.radar.statusLine : String(r.statusLine),
+      caution: !!r.caution,
+      bearingDeg: numOr(r.bearingDeg, d.radar.bearingDeg),
+      rangeNm: numOr(r.rangeNm, d.radar.rangeNm)
     };
+    var board = {
+      enabled: b.enabled == null ? true : !!b.enabled,
+      title: b.title == null ? d.board.title : String(b.title),
+      rows: rows
+    };
+
+    var out = {
+      theme: theme,
+      radar: keepUnknown(r, radar, Object.keys(radar)),
+      board: keepUnknown(b, board, Object.keys(board))
+    };
+    return keepUnknown(t, out, ['theme', 'radar', 'board']);
   }
 
   /* ---------- 飞机地面路径 ---------- */
@@ -203,12 +245,13 @@
 
   function normalizeGroundPoint(raw) {
     var p = raw || {};
-    return {
+    var out = {
       x: numOr(p.x, GROUND_RUNWAY_X),
       z: numOr(p.z, 0),
       time: numOr(p.time, 0),
       kind: GROUND_KIND_IDS.indexOf(p.kind) >= 0 ? p.kind : 'rollout'
     };
+    return keepUnknown(p, out, ['x', 'z', 'time', 'kind']);
   }
 
   function normalizeAircraft(raw) {
@@ -216,16 +259,16 @@
     var a = raw || {};
     var g = a.ground || {};
     var points = Array.isArray(g.points) ? g.points.slice(0, 24).map(normalizeGroundPoint) : d.ground.points;
-    return {
-      ground: {
-        enabled: g.enabled == null ? true : !!g.enabled,
-        wheelY: numOr(g.wheelY, d.ground.wheelY),
-        points: points
-      }
+    var ground = {
+      enabled: g.enabled == null ? true : !!g.enabled,
+      wheelY: numOr(g.wheelY, d.ground.wheelY),
+      points: points
     };
+    return keepUnknown(a, { ground: keepUnknown(g, ground, ['enabled', 'wheelY', 'points']) }, ['ground']);
   }
 
-  function normalizeScreenPatch(raw) {    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  function normalizeScreenPatch(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     var out = {};
     SCREEN_PATCH_FIELDS.forEach(function (f) {
       if (raw[f.key] === undefined || raw[f.key] === null) return;
@@ -240,6 +283,7 @@
         out[f.key] = String(raw[f.key]);
       }
     });
+    keepUnknown(raw, out, SCREEN_PATCH_KEYS);
     return Object.keys(out).length ? out : null;
   }
 
@@ -361,17 +405,26 @@
     });
   }
 
-  function normalizeVoice(raw) {
+  function remapTarget(id, idMap) {
+    if (id == null) return null;
+    if (!idMap) return id;
+    var key = String(id);
+    return idMap[key] || id;
+  }
+
+  function normalizeVoice(raw, idMap) {
     var v = raw || {};
-    return {
+    var out = {
       expect: v.expect == null ? '' : String(v.expect),
       keywords: normalizeKeywords(v.keywords),
-      ok: v.ok || null,
-      miss: v.miss || null
+      ok: remapTarget(v.ok, idMap) || null,
+      miss: remapTarget(v.miss, idMap) || null
     };
+    return keepUnknown(v, out, ['expect', 'keywords', 'ok', 'miss']);
   }
 
   function normalizeSegment(s) {
+    s = s || {};
     var preset = window.IRIS_PRESETS[s.preset];
     var params = {};
     if (preset && preset.params) {
@@ -382,19 +435,24 @@
     } else {
       params = s.params || {};
     }
-    return {
-      id: s.id || uid('seg'),
+    var out = {
+      id: isValidId(s.id) ? s.id : freshId('seg'),
       preset: s.preset || 'panel_in',
       start: Math.max(0, Number(s.start) || 0),
       duration: Math.max(0.1, Number(s.duration) || (preset ? preset.defaultDuration : 0.5)),
       easing: s.easing || (preset ? preset.defaultEasing : 'outCubic'),
       params: params
     };
+    return keepUnknown(s, out, ['id', 'preset', 'start', 'duration', 'easing', 'params']);
   }
 
-  function normalizeOption(o) {
+  function normalizeOption(o, idMap) {
+    o = o || {};
     var actions = Array.isArray(o.actions) ? o.actions.map(function (a) {
-      if (a.type === 'goto') return { type: 'goto', target: a.target || null };
+      if (!a || typeof a !== 'object') return a;
+      if (a.type === 'goto') {
+        return keepUnknown(a, { type: 'goto', target: remapTarget(a.target, idMap) }, ['type', 'target']);
+      }
       if (a.type === 'play') {
         var p = window.IRIS_PRESETS[a.preset];
         var params = {};
@@ -405,7 +463,7 @@
         } else {
           params = a.params || {};
         }
-        return {
+        var play = {
           type: 'play',
           preset: a.preset,
           start: Math.max(0, Number(a.start) || 0),
@@ -413,16 +471,18 @@
           easing: a.easing || (p ? p.defaultEasing : 'outCubic'),
           params: params
         };
+        return keepUnknown(a, play, ['type', 'preset', 'start', 'duration', 'easing', 'params']);
       }
       return a;
     }) : [];
-    return {
-      id: o.id || uid('opt'),
+    var out = {
+      id: isValidId(o.id) ? o.id : freshId('opt'),
       label: o.label == null ? '新选项' : String(o.label),
       judge: o.judge === 'correct' || o.judge === 'wrong' ? o.judge : 'neutral',
       actions: actions,
       screen: normalizeScreenPatch(o.screen)
     };
+    return keepUnknown(o, out, ['id', 'label', 'judge', 'actions', 'screen', 'input']);
   }
 
   function rawGoto(actions) {
@@ -430,7 +490,8 @@
     return a ? a.target : null;
   }
 
-  function normalizeNode(n) {
+  function normalizeNode(n, idMap) {
+    n = n || {};
     var tts = defaultTTS();
     if (n.tts) {
       tts.mode = n.tts.mode === 'tts' || n.tts.mode === 'clip' ? n.tts.mode : 'none';
@@ -439,6 +500,7 @@
       tts.pitch = Math.max(0.5, Math.min(2, Number(n.tts.pitch) || 1));
       tts.volume = Math.max(0, Math.min(1, n.tts.volume == null ? 1 : Number(n.tts.volume)));
       tts.clip = n.tts.clip ? String(n.tts.clip) : '';
+      keepUnknown(n.tts, tts, ['mode', 'voice', 'rate', 'pitch', 'volume', 'clip']);
     }
     var enter = Array.isArray(n.enter) ? n.enter.map(normalizeSegment) : [];
     var type = n.type === 'end' ? 'end' : 'dialog';
@@ -448,9 +510,9 @@
 
     // 旧存档：选项上的语音回答迁移成节点级语音回答
     if (!n.answer && type !== 'end') {
-      var legacy = rawOptions.find(function (o) { return o.input && o.input.type === 'voice'; });
+      var legacy = rawOptions.find(function (o) { return o && o.input && o.input.type === 'voice'; });
       if (legacy) {
-        var missOpt = rawOptions.find(function (o) { return o !== legacy && o.judge === 'wrong'; });
+        var missOpt = rawOptions.find(function (o) { return o !== legacy && o && o.judge === 'wrong'; });
         answer = 'voice';
         voiceRaw = {
           expect: legacy.input.expect || '',
@@ -463,7 +525,7 @@
     }
 
     var node = {
-      id: n.id || uid('n'),
+      id: isValidId(n.id) ? n.id : freshId('n'),
       type: type,
       x: Number(n.x) || 0,
       y: Number(n.y) || 0,
@@ -472,38 +534,73 @@
       tts: tts,
       enter: enter,
       screen: normalizeScreenPatch(n.screen),
-      options: type === 'end' ? [] : rawOptions.map(normalizeOption)
+      options: type === 'end' ? [] : rawOptions.map(function (o) { return normalizeOption(o, idMap); })
     };
     if (type === 'end') node.result = n.result === 'fail' ? 'fail' : 'pass';
     else {
       node.answer = answer;
-      node.voice = normalizeVoice(voiceRaw);
+      node.voice = normalizeVoice(voiceRaw, idMap);
     }
-    return node;
+    return keepUnknown(n, node, ['id', 'type', 'x', 'y', 'title', 'body', 'tts', 'enter', 'screen', 'options', 'result', 'answer', 'voice']);
   }
 
   function defaultAsr() {
     return { provider: 'iflytek', lang: 'zh_cn', accent: 'mandarin', domain: 'iat', sampleRate: 16000 };
   }
 
+  function normalizeAsr(raw) {
+    var d = defaultAsr();
+    var r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    var out = {};
+    Object.keys(d).forEach(function (key) {
+      out[key] = r[key] == null ? d[key] : copyValue(r[key]);
+    });
+    return keepUnknown(r, out, Object.keys(d));
+  }
+
+  /* 导入时给节点 id 建立旧→新映射，非法 id 换成本地生成的合法 id，引用一并改写 */
+  function buildNodeIdMap(nodes) {
+    var map = {};
+    var used = {};
+    (Array.isArray(nodes) ? nodes : []).forEach(function (n) {
+      if (!n || typeof n !== 'object') return;
+      var rawId = n.id == null ? '' : String(n.id).trim();
+      if (ID_PATTERN.test(rawId)) {
+        n.id = rawId;
+        used[rawId] = true;
+        return;
+      }
+      var nextId = freshId('n', used);
+      if (rawId && !map[rawId]) map[rawId] = nextId;
+      n.id = nextId;
+    });
+    return map;
+  }
+
   function normalizeMission(raw) {
-    var m = clone(raw || {});
-    m.schema = 'iris.mission/0.5';
-    m.asr = defaultAsr();
+    var m = clone(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
+    var idMap = buildNodeIdMap(m.nodes);
+
+    m.schema = VERSION.mission;
+    m.presetLib = VERSION.presets;
+    m.asr = normalizeAsr(m.asr);
     m.tower = normalizeTower(m.tower);
     m.aircraft = normalizeAircraft(m.aircraft);
-    m.id = m.id || 'mission_' + Date.now().toString(36);
+    m.id = isValidId(m.id) ? m.id : freshId('mission');
     m.title = m.title || '未命名关卡';
-    m.nodes = Array.isArray(m.nodes) ? m.nodes.map(normalizeNode) : [];
+    if (m.start != null) m.start = remapTarget(m.start, idMap);
+    m.nodes = Array.isArray(m.nodes) ? m.nodes.map(function (n) {
+      return normalizeNode(n, idMap);
+    }) : [];
     if (!m.nodes.length) {
       var n = makeNode('dialog', 120, 120);
       m.nodes.push(n);
       m.start = n.id;
     }
     var ids = {};
-    m.nodes.forEach(function (n) { ids[n.id] = true; });
+    m.nodes.forEach(function (node) { ids[node.id] = true; });
     if (!m.start || !ids[m.start]) {
-      var first = m.nodes.find(function (n) { return n.type === 'dialog'; }) || m.nodes[0];
+      var first = m.nodes.find(function (node) { return node.type === 'dialog'; }) || m.nodes[0];
       m.start = first.id;
     }
     return m;
@@ -511,10 +608,10 @@
 
   function sampleMission() {
     var m = {
-      schema: 'iris.mission/0.4',
+      schema: VERSION.mission,
       id: 'tower_approach_01',
       title: '塔台进近指挥 · 训练 01',
-      presetLib: 'iris.presets/0.2',
+      presetLib: VERSION.presets,
       start: 'n_open',
       nodes: []
     };
@@ -653,10 +750,10 @@
     n.title = '新关卡 · 开场';
     n.body = '在这里写下开场文案。';
     return normalizeMission({
-      schema: 'iris.mission/0.5',
+      schema: VERSION.mission,
       id: 'mission_' + Date.now().toString(36),
       title: '未命名关卡',
-      presetLib: 'iris.presets/0.2',
+      presetLib: VERSION.presets,
       tower: defaultTower(),
       aircraft: { ground: defaultGroundPath() },
       start: n.id,
@@ -970,6 +1067,7 @@
     clone: clone,
     uid: uid,
     letter: letter,
+    isValidId: isValidId,
     nodeHeight: nodeHeight,
     isVoiceNode: isVoiceNode,
     defaultTTS: defaultTTS,
@@ -1003,4 +1101,6 @@
     autoLayout: autoLayout,
     stats: stats
   };
+
+  window.IRIS_VERSION = VERSION;
 })();

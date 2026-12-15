@@ -4,6 +4,8 @@
   var M = window.IRIS_MODEL;
   var store = null;
   var host = null;
+  var railRoot = null;
+  var panelRoot = null;
   var selected = 0;
   var playing = false;
   var playT = 0;
@@ -11,6 +13,13 @@
   var lastNow = 0;
   var dragging = null;
   var dragRaf = 0;
+
+  /* 舞台、左栏、右栏三块各在自己的容器里，按需查 */
+  function q(sel) {
+    return (host && host.querySelector(sel)) ||
+      (panelRoot && panelRoot.querySelector(sel)) ||
+      (railRoot && railRoot.querySelector(sel)) || null;
+  }
 
   var VB = { w: 980, h: 540, pad: 42 };
   var B = { xMin: -120, xMax: 200, zMin: -1300, zMax: 1300 };
@@ -54,15 +63,15 @@
     requestAnimationFrame(paintPlayhead);
   }
 
+  /* 中间舞台只放跑道示意；参数在右栏，航点列表在左栏 */
   function render() {
     if (!host || !store || !store.mission) return;
     var pts = points();
     if (selected >= pts.length) selected = pts.length - 1;
     if (selected < 0) selected = 0;
-    host.innerHTML = headHTML() + '<div class="ground-body">' + mapHTML() + formHTML() + '</div>';
-    bindAll();
+    host.innerHTML = headHTML() + '<div class="ground-body">' + mapHTML() + '</div>';
+    bindStage();
     paintMap();
-    renderPointEditor();
     refreshDerived();
     clampPlayhead();
     paintPlayhead();
@@ -95,40 +104,97 @@
     '</div>';
   }
 
-  function formHTML() {
-    var g = ground();
-    return '<aside class="ground-form">' +
-      '<div class="ground-form-head">路径参数</div>' +
-      '<div class="ground-form-scroll">' +
-        '<section class="tw-form-section">' +
-          '<label class="gd-check"><input type="checkbox" id="gdEnabled"' + (g.enabled ? ' checked' : '') + '> 启用地面路径</label>' +
-          '<div class="tw-row">' +
-            '<div class="field"><div class="field-label"><span>轮高</span><span class="counter">m</span></div>' +
-              '<input class="input" type="number" id="gdWheelY" step="0.1" min="0" max="20" value="' + g.wheelY + '"></div>' +
-            '<div class="field"><div class="field-label"><span>总时长</span><span class="counter">s</span></div>' +
-              '<div class="gd-readout" id="gdDuration">--</div></div>' +
-          '</div>' +
-          '<div class="tw-row">' +
-            '<div class="field"><div class="field-label"><span>接地时刻</span><span class="counter">s</span></div>' +
-              '<div class="gd-readout" id="gdTouch">--</div></div>' +
-            '<div class="field"><div class="field-label"><span>结束时刻</span><span class="counter">s</span></div>' +
-              '<div class="gd-readout" id="gdEnd">--</div></div>' +
-          '</div>' +
-        '</section>' +
-        '<section class="tw-form-section">' +
-          '<div class="tw-form-headline">' +
-            '<span class="tw-form-title">航点</span>' +
-            '<button class="btn btn-sm" id="gdAdd">' + window.IRIS_ICON('plus', 12) + ' 添加</button>' +
-          '</div>' +
-          '<div class="gd-point-list" id="gdPointList"></div>' +
-        '</section>' +
-        '<section class="tw-form-section">' +
-          '<div class="tw-form-title">校验</div>' +
-          '<div class="gd-issues" id="gdIssues"></div>' +
-        '</section>' +
-        '<section class="tw-form-section" id="gdPointEditor"></section>' +
+  /* 左栏：航点列表 */
+  function railHTML() {
+    var pts = points();
+    return '<div class="rail-sec">' +
+      '<div class="rail-sec-title">航点 · ' + pts.length + ' 个</div>' +
+      '<div class="tw-form-headline">' +
+        '<span class="hint-text" id="gdRailSummary">' + railSummary() + '</span>' +
+        '<button class="btn btn-sm" id="gdAdd">' + window.IRIS_ICON('plus', 12) + ' 添加</button>' +
       '</div>' +
-    '</aside>';
+      '<div class="gd-point-list" id="gdPointList"></div>' +
+    '</div>' +
+    '<div class="rail-sec">' +
+      '<div class="rail-sec-title">校验</div>' +
+      '<div class="gd-issues" id="gdIssues"></div>' +
+    '</div>';
+  }
+
+  function railSummary() {
+    var pts = points();
+    if (!pts.length) return '还没有航点';
+    var span = pts[pts.length - 1].time - pts[0].time;
+    return '总时长 ' + span.toFixed(1) + ' s';
+  }
+
+  /* 右栏：路径参数 + 航点详情 */
+  function panelHTML() {
+    var g = ground();
+    return '<div class="insp-head"><div class="insp-title">地面路径</div></div>' +
+      '<section class="tw-form-section">' +
+        '<div class="tw-form-title">路径</div>' +
+        '<label class="gd-check"><input type="checkbox" id="gdEnabled"' + (g.enabled ? ' checked' : '') + '> 启用地面路径</label>' +
+        '<div class="tw-row">' +
+          '<div class="field"><div class="field-label"><span>轮高</span><span class="counter">m</span></div>' +
+            '<input class="input" type="number" id="gdWheelY" step="0.1" min="0" max="20" value="' + g.wheelY + '"></div>' +
+          '<div class="field"><div class="field-label"><span>总时长</span><span class="counter">s</span></div>' +
+            '<div class="gd-readout" id="gdDuration">--</div></div>' +
+        '</div>' +
+        '<div class="tw-row">' +
+          '<div class="field"><div class="field-label"><span>接地时刻</span><span class="counter">s</span></div>' +
+            '<div class="gd-readout" id="gdTouch">--</div></div>' +
+          '<div class="field"><div class="field-label"><span>结束时刻</span><span class="counter">s</span></div>' +
+            '<div class="gd-readout" id="gdEnd">--</div></div>' +
+        '</div>' +
+      '</section>' +
+      '<section class="tw-form-section" id="gdPointEditor"></section>' +
+      '<section class="tw-form-section">' +
+        '<div class="hint-text">航点增删在左栏；这里改当前航点的类型、时刻与坐标。</div>' +
+      '</section>';
+  }
+
+  function bindRail(root) {
+    if (!root) return;
+    railRoot = root;
+    var add = root.querySelector('#gdAdd');
+    if (add) add.addEventListener('click', function () { appendPoint(); });
+    var list = root.querySelector('#gdPointList');
+    if (list) {
+      list.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del-point]');
+        if (del) {
+          e.stopPropagation();
+          deletePoint(Number(del.getAttribute('data-del-point')));
+          return;
+        }
+        var row = e.target.closest('[data-point-row]');
+        if (row) selectPoint(Number(row.getAttribute('data-point-row')));
+      });
+    }
+    // 左栏是新建的 DOM，先把航点与校验画进去
+    refreshDerived();
+  }
+
+  function bindPanel(root) {
+    if (!root) return;
+    panelRoot = root;
+    var enabled = root.querySelector('#gdEnabled');
+    if (enabled) {
+      enabled.addEventListener('change', function () {
+        store.update(function (m) { m.aircraft.ground.enabled = enabled.checked; }, { source: 'ground' });
+        paintMap();
+      });
+    }
+    var wheel = root.querySelector('#gdWheelY');
+    if (wheel) {
+      wheel.addEventListener('input', function () {
+        var v = wheel.value === '' ? 0 : Number(wheel.value);
+        store.update(function (m) { m.aircraft.ground.wheelY = v; }, { coalesce: 'gd:wheel', source: 'ground' });
+      });
+    }
+    renderPointEditor();
+    refreshDerived();
   }
 
   /* ------------------------------------------------------------------ 地图 */
@@ -323,8 +389,9 @@
     setText('#gdDuration', pts.length ? (end - touch).toFixed(1) + ' s' : '--');
     setText('#gdTouch', pts.length ? touch.toFixed(1) + ' s' : '--');
     setText('#gdEnd', pts.length ? end.toFixed(1) + ' s' : '--');
+    setText('#gdRailSummary', railSummary());
 
-    var list = host.querySelector('#gdPointList');
+    var list = q('#gdPointList');
     if (list) {
       var html = '';
       pts.forEach(function (p, i) {
@@ -347,7 +414,7 @@
     var list2 = (issues.errors || []).concat(issues.warnings || []).filter(function (it) {
       return it && it.msg && it.msg.indexOf('地面路径') >= 0;
     });
-    var box = host.querySelector('#gdIssues');
+    var box = q('#gdIssues');
     if (box) {
       box.innerHTML = list2.length
         ? list2.map(function (it) {
@@ -357,17 +424,17 @@
     }
 
     clampPlayhead();
-    var enabled = host.querySelector('#gdEnabled');
+    var enabled = q('#gdEnabled');
     if (enabled) enabled.checked = !!g.enabled;
   }
 
   function setText(sel, text) {
-    var el = host.querySelector(sel);
+    var el = q(sel);
     if (el) el.textContent = text;
   }
 
   function renderPointEditor() {
-    var box = host && host.querySelector('#gdPointEditor');
+    var box = panelRoot && panelRoot.querySelector('#gdPointEditor');
     if (!box) return;
     var p = selectedPoint();
     if (!p) { box.innerHTML = ''; return; }
@@ -394,7 +461,7 @@
 
   function segmentSpeedText(i) {
     var pts = points();
-    if (i <= 0 || !pts[i - 1]) return '起点';
+    if (i <= 0 || !pts[i - 1]) return '首个航点';
     var dt = pts[i].time - pts[i - 1].time;
     if (dt <= 0) return '时刻异常';
     var dist = Math.sqrt((pts[i].x - pts[i - 1].x) * (pts[i].x - pts[i - 1].x) + (pts[i].z - pts[i - 1].z) * (pts[i].z - pts[i - 1].z));
@@ -404,7 +471,7 @@
   function syncPointInputs() {
     var p = selectedPoint();
     if (!p) return;
-    var box = host.querySelector('#gdPointEditor');
+    var box = panelRoot && panelRoot.querySelector('#gdPointEditor');
     if (!box) return;
     box.querySelectorAll('[data-gd-point]').forEach(function (el) {
       var key = el.getAttribute('data-gd-point');
@@ -418,7 +485,7 @@
 
   /* ------------------------------------------------------------------ 绑定 */
 
-  function bindAll() {
+  function bindStage() {
     var reset = host.querySelector('#gdResetDefault');
     if (reset) reset.addEventListener('click', resetDefault);
 
@@ -431,39 +498,6 @@
         stopPlay();
         playT = Number(slider.value);
         paintPlayhead();
-      });
-    }
-
-    var enabled = host.querySelector('#gdEnabled');
-    if (enabled) {
-      enabled.addEventListener('change', function () {
-        store.update(function (m) { m.aircraft.ground.enabled = enabled.checked; }, { source: 'ground' });
-        paintMap();
-      });
-    }
-
-    var wheel = host.querySelector('#gdWheelY');
-    if (wheel) {
-      wheel.addEventListener('input', function () {
-        var v = wheel.value === '' ? 0 : Number(wheel.value);
-        store.update(function (m) { m.aircraft.ground.wheelY = v; }, { coalesce: 'gd:wheel', source: 'ground' });
-      });
-    }
-
-    var add = host.querySelector('#gdAdd');
-    if (add) add.addEventListener('click', function () { appendPoint(); });
-
-    var list = host.querySelector('#gdPointList');
-    if (list) {
-      list.addEventListener('click', function (e) {
-        var del = e.target.closest('[data-del-point]');
-        if (del) {
-          e.stopPropagation();
-          deletePoint(Number(del.getAttribute('data-del-point')));
-          return;
-        }
-        var row = e.target.closest('[data-point-row]');
-        if (row) selectPoint(Number(row.getAttribute('data-point-row')));
       });
     }
 
@@ -484,8 +518,22 @@
     }
   }
 
+  function qa(sel) {
+    var out = [];
+    [host, panelRoot, railRoot].forEach(function (root) {
+      if (!root) return;
+      root.querySelectorAll(sel).forEach(function (el) { if (out.indexOf(el) < 0) out.push(el); });
+    });
+    return out;
+  }
+
+  /* 结构变化后先把左右两翼换成新内容，再重画舞台 */
+  function syncWings() {
+    if (window.IRIS_APP) window.IRIS_APP.renderWings();
+  }
+
   function bindPointFields() {
-    var box = host.querySelector('#gdPointEditor');
+    var box = panelRoot && panelRoot.querySelector('#gdPointEditor');
     if (!box) return;
     box.querySelectorAll('[data-gd-point]').forEach(function (el) {
       el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () {
@@ -509,7 +557,7 @@
     if (!pts.length) return;
     selected = clamp(i, 0, pts.length - 1);
     paintMap();
-    host.querySelectorAll('[data-point-row]').forEach(function (row) {
+    qa('[data-point-row]').forEach(function (row) {
       row.classList.toggle('is-active', Number(row.getAttribute('data-point-row')) === selected);
     });
     renderPointEditor();
@@ -582,6 +630,7 @@
     }, { coalesce: 'gd:add', source: 'ground' });
     selected = index;
     render();
+    syncWings();
   }
 
   function deletePoint(i) {
@@ -593,6 +642,7 @@
     store.update(function (m) { m.aircraft.ground.points.splice(i, 1); }, { source: 'ground' });
     if (selected >= i && selected > 0) selected--;
     render();
+    syncWings();
   }
 
   function resetDefault() {
@@ -606,12 +656,17 @@
       selected = 0;
       playT = 0;
       render();
+      syncWings();
     });
   }
 
   window.IRIS_GROUND = {
     init: init,
     open: open,
-    render: render
+    render: render,
+    railHTML: railHTML,
+    bindRail: bindRail,
+    panelHTML: panelHTML,
+    bindPanel: bindPanel
   };
 })();

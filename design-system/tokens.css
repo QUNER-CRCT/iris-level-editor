@@ -11,18 +11,20 @@
   --surface-3: #F0F3F8;
   --ink: #1D2129;
   --ink-2: #4E5969;
-  --ink-3: #7A8494;
+  /* 三级文字：在白底 5.12:1、浅灰底 4.60:1，12–13px 小字也过 AA */
+  --ink-3: #636F7D;
   --line: #E4E8F0;
   --line-2: #CBD3E0;
   --blue: #2E6BD6;
   --blue-deep: #1D4FA0;
   --blue-soft: #EEF3FD;
   --blue-line: #B9CDF3;
-  --green: #0E9F5B;
+  /* 语义色：白底 5.3–5.8:1，柔和底 4.8–5.2:1，不再靠加粗硬撑可读性 */
+  --green: #0B7C46;
   --green-soft: #E9F8F0;
-  --amber: #B96A00;
+  --amber: #9A5800;
   --amber-soft: #FFF6E6;
-  --red: #D93026;
+  --red: #C4261D;
   --red-soft: #FDEDEB;
   --shadow-1: 0 1px 2px rgba(29, 33, 41, .05);
   --shadow-2: 0 10px 30px rgba(29, 33, 41, .10);

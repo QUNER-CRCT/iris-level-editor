@@ -1,0 +1,539 @@
+{
+  "schema": "iris.mission/0.5",
+  "id": "tower_approach_01",
+  "title": "塔台进近指挥 · 训练 01",
+  "presetLib": "iris.presets/0.2",
+  "start": "n_open",
+  "nodes": [
+    {
+      "id": "n_open",
+      "type": "dialog",
+      "x": 60,
+      "y": 120,
+      "title": "塔台进近指挥 · 训练 01",
+      "body": "你是塔台管制员。\n\n航班 MU5153 正处于进近阶段，请根据机组报告与本场气象条件发布正确指令。\n\n右手柄指哪打哪、扣扳机确认；也可以注视按钮 1.2 秒。",
+      "tts": {
+        "mode": "tts",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "clip": ""
+      },
+      "enter": [
+        {
+          "id": "seg_ap4u265r",
+          "preset": "panel_in",
+          "start": 0,
+          "duration": 0.4,
+          "easing": "outCubic",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4uxyu3",
+          "preset": "typewriter",
+          "start": 0.15,
+          "duration": 2.5,
+          "easing": "linear",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4uzvz5",
+          "preset": "option_stagger",
+          "start": 2.7,
+          "duration": 0.43,
+          "easing": "outCubic",
+          "params": {
+            "interval": 0.08
+          }
+        }
+      ],
+      "screen": null,
+      "options": [
+        {
+          "id": "opt_ap4u5tyd",
+          "label": "开始训练",
+          "judge": "neutral",
+          "actions": [
+            {
+              "type": "goto",
+              "target": "n_request"
+            }
+          ],
+          "screen": null
+        }
+      ],
+      "answer": "options",
+      "voice": {
+        "expect": "",
+        "keywords": [],
+        "ok": null,
+        "miss": null
+      }
+    },
+    {
+      "id": "n_request",
+      "type": "dialog",
+      "x": 390,
+      "y": 70,
+      "title": "MU5153 进近请求",
+      "body": "机组报告：距本场 12 海里，高度 1200 米，请求进近着陆。\n\n本场条件：风向 050°、风速 4 米/秒，能见度 8 公里，跑道 05 可用，ILS 工作正常。\n\n请口述你发布的指令。",
+      "tts": {
+        "mode": "tts",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "clip": ""
+      },
+      "enter": [
+        {
+          "id": "seg_ap4uk44b",
+          "preset": "panel_in",
+          "start": 0,
+          "duration": 0.4,
+          "easing": "outCubic",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4uhru2",
+          "preset": "typewriter",
+          "start": 0.15,
+          "duration": 2.8,
+          "easing": "linear",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4u4fe0",
+          "preset": "option_stagger",
+          "start": 3,
+          "duration": 0.43,
+          "easing": "outCubic",
+          "params": {
+            "interval": 0.08
+          }
+        }
+      ],
+      "screen": null,
+      "options": [],
+      "answer": "voice",
+      "voice": {
+        "expect": "许可 ILS 进近，跑道 05",
+        "keywords": [
+          "许可",
+          "ILS",
+          "05"
+        ],
+        "ok": "n_pass",
+        "miss": "n_fail"
+      }
+    },
+    {
+      "id": "n_pass",
+      "type": "dialog",
+      "x": 720,
+      "y": 20,
+      "title": "判定：指令正确",
+      "body": "风向 050° 与跑道 05 方向基本一致，ILS 工作正常，许可 ILS 进近是当前条件下最稳妥的选择。\n\nMU5153 已建立进近并正常接地，正在跑道上减速滑跑。",
+      "tts": {
+        "mode": "tts",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "clip": ""
+      },
+      "enter": [
+        {
+          "id": "seg_ap4ueove",
+          "preset": "panel_in",
+          "start": 0,
+          "duration": 0.4,
+          "easing": "outCubic",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4ur1ij",
+          "preset": "typewriter",
+          "start": 0.15,
+          "duration": 2.4,
+          "easing": "linear",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4u5mjr",
+          "preset": "aircraft_approach",
+          "start": 0.2,
+          "duration": 12,
+          "easing": "inOutCubic",
+          "params": {
+            "actor": "B737",
+            "route": "rwy05_approach"
+          }
+        },
+        {
+          "id": "seg_ap4uyx6s",
+          "preset": "option_stagger",
+          "start": 2.6,
+          "duration": 0.5,
+          "easing": "outCubic",
+          "params": {
+            "interval": 0.08
+          }
+        }
+      ],
+      "screen": {
+        "phase": "建立 ILS",
+        "statusLine": "MU5153 建立 ILS 进近，跑道 05",
+        "caution": true,
+        "altitudeM": 700,
+        "speedKmh": 250,
+        "rangeNm": 7
+      },
+      "options": [
+        {
+          "id": "opt_ap4ust8w",
+          "label": "再练一次",
+          "judge": "neutral",
+          "actions": [
+            {
+              "type": "goto",
+              "target": "n_open"
+            }
+          ],
+          "screen": null
+        },
+        {
+          "id": "opt_ap4ugjb4",
+          "label": "结束训练",
+          "judge": "neutral",
+          "actions": [
+            {
+              "type": "goto",
+              "target": "n_end_pass"
+            }
+          ],
+          "screen": {
+            "phase": "已脱离",
+            "statusLine": "跑道 05 已清空，可接受下一架",
+            "caution": false,
+            "speedKmh": 58,
+            "rangeNm": 0.3
+          }
+        }
+      ],
+      "answer": "options",
+      "voice": {
+        "expect": "",
+        "keywords": [],
+        "ok": null,
+        "miss": null
+      }
+    },
+    {
+      "id": "n_fail",
+      "type": "dialog",
+      "x": 720,
+      "y": 340,
+      "title": "判定：指令不适用",
+      "body": "当前主用跑道为 05 且 ILS 工作正常，应优先许可 ILS 进近。\n\n指令不符会让机组错过进近窗口，或在跑道 23 形成顺风落地。机组已执行复飞，重新加入等待。",
+      "tts": {
+        "mode": "tts",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "clip": ""
+      },
+      "enter": [
+        {
+          "id": "seg_ap4udwax",
+          "preset": "panel_in",
+          "start": 0,
+          "duration": 0.4,
+          "easing": "outCubic",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4ulzxz",
+          "preset": "typewriter",
+          "start": 0.15,
+          "duration": 2.4,
+          "easing": "linear",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4uwj8m",
+          "preset": "aircraft_goaround",
+          "start": 0.2,
+          "duration": 8,
+          "easing": "inOutCubic",
+          "params": {
+            "actor": "B737",
+            "route": "rwy05_approach"
+          }
+        },
+        {
+          "id": "seg_ap4ukvsf",
+          "preset": "option_stagger",
+          "start": 2.6,
+          "duration": 0.5,
+          "easing": "outCubic",
+          "params": {
+            "interval": 0.08
+          }
+        }
+      ],
+      "screen": {
+        "phase": "等待",
+        "statusLine": "MU5153 已复飞，重新加入等待",
+        "caution": false,
+        "altitudeM": 1200,
+        "speedKmh": 0,
+        "rangeNm": 12
+      },
+      "options": [
+        {
+          "id": "opt_ap4u4wc6",
+          "label": "再练一次",
+          "judge": "neutral",
+          "actions": [
+            {
+              "type": "goto",
+              "target": "n_open"
+            }
+          ],
+          "screen": null
+        },
+        {
+          "id": "opt_ap4upnm2",
+          "label": "结束训练",
+          "judge": "neutral",
+          "actions": [
+            {
+              "type": "goto",
+              "target": "n_end_fail"
+            }
+          ],
+          "screen": null
+        }
+      ],
+      "answer": "options",
+      "voice": {
+        "expect": "",
+        "keywords": [],
+        "ok": null,
+        "miss": null
+      }
+    },
+    {
+      "id": "n_end_pass",
+      "type": "end",
+      "x": 1050,
+      "y": 20,
+      "title": "训练通过",
+      "body": "挑战成功。你做出了正确的判断，MU5153 已安全落地。",
+      "tts": {
+        "mode": "tts",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "clip": ""
+      },
+      "enter": [
+        {
+          "id": "seg_ap4uwpk7",
+          "preset": "panel_in",
+          "start": 0,
+          "duration": 0.4,
+          "easing": "outCubic",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4ujbe5",
+          "preset": "typewriter",
+          "start": 0.15,
+          "duration": 1.4,
+          "easing": "linear",
+          "params": {}
+        }
+      ],
+      "screen": null,
+      "options": [],
+      "result": "pass"
+    },
+    {
+      "id": "n_end_fail",
+      "type": "end",
+      "x": 1050,
+      "y": 340,
+      "title": "训练失败",
+      "body": "挑战失败。机组已复飞，重新加入等待。",
+      "tts": {
+        "mode": "tts",
+        "voice": "",
+        "rate": 1,
+        "pitch": 1,
+        "volume": 1,
+        "clip": ""
+      },
+      "enter": [
+        {
+          "id": "seg_ap4ui5uj",
+          "preset": "panel_in",
+          "start": 0,
+          "duration": 0.4,
+          "easing": "outCubic",
+          "params": {}
+        },
+        {
+          "id": "seg_ap4uis8b",
+          "preset": "typewriter",
+          "start": 0.15,
+          "duration": 1.4,
+          "easing": "linear",
+          "params": {}
+        }
+      ],
+      "screen": null,
+      "options": [],
+      "result": "fail"
+    }
+  ],
+  "tower": {
+    "theme": "navy",
+    "radar": {
+      "enabled": true,
+      "seat": "ZUH 金湾 · 塔台进近席位",
+      "mode": "训练模式",
+      "tag": "ILS 05 · 训练空域",
+      "callsign": "MU5153",
+      "aircraftType": "A320",
+      "route": "ZSPD → ZUH",
+      "altitudeM": 1200,
+      "speedKmh": 280,
+      "runway": "05",
+      "wind": "050° / 4 m/s",
+      "visibility": "8 km",
+      "phase": "进近",
+      "statusLine": "MU5153 距本场 12 海里，请求进近着陆",
+      "caution": false,
+      "bearingDeg": 50,
+      "rangeNm": 12
+    },
+    "board": {
+      "enabled": true,
+      "title": "ZUH 金湾国际机场 · 塔台放行",
+      "rows": [
+        {
+          "callsign": "MU5153",
+          "type": "A320",
+          "destination": "ZUH",
+          "plan": "14:25",
+          "status": "进近",
+          "gate": "12"
+        },
+        {
+          "callsign": "CZ3749",
+          "type": "B738",
+          "destination": "ZUH",
+          "plan": "14:40",
+          "status": "等待",
+          "gate": "06"
+        },
+        {
+          "callsign": "CCA1589",
+          "type": "A321",
+          "destination": "ZUH",
+          "plan": "14:52",
+          "status": "已放行",
+          "gate": "21"
+        },
+        {
+          "callsign": "HU7286",
+          "type": "B738",
+          "destination": "ZUH",
+          "plan": "15:05",
+          "status": "计划",
+          "gate": "18"
+        },
+        {
+          "callsign": "3U8633",
+          "type": "A319",
+          "destination": "ZUH",
+          "plan": "15:18",
+          "status": "计划",
+          "gate": "09"
+        },
+        {
+          "callsign": "MF8302",
+          "type": "B737",
+          "destination": "ZUH",
+          "plan": "15:30",
+          "status": "计划",
+          "gate": "15"
+        },
+        {
+          "callsign": "CZ3388",
+          "type": "A320",
+          "destination": "ZUH",
+          "plan": "15:42",
+          "status": "计划",
+          "gate": "04"
+        }
+      ]
+    }
+  },
+  "aircraft": {
+    "ground": {
+      "enabled": true,
+      "wheelY": 6.52,
+      "points": [
+        {
+          "x": 38.15,
+          "z": -620,
+          "time": 7.8,
+          "kind": "touchdown"
+        },
+        {
+          "x": 38.15,
+          "z": -380,
+          "time": 10.2,
+          "kind": "rollout"
+        },
+        {
+          "x": 38.15,
+          "z": -110,
+          "time": 13.4,
+          "kind": "rollout"
+        },
+        {
+          "x": 38.15,
+          "z": 170,
+          "time": 17,
+          "kind": "rollout"
+        },
+        {
+          "x": 38.15,
+          "z": 480,
+          "time": 21.4,
+          "kind": "rollout"
+        },
+        {
+          "x": 38.15,
+          "z": 820,
+          "time": 26.6,
+          "kind": "rollout"
+        }
+      ]
+    }
+  },
+  "asr": {
+    "provider": "iflytek",
+    "lang": "zh_cn",
+    "accent": "mandarin",
+    "domain": "iat",
+    "sampleRate": 16000
+  }
+}

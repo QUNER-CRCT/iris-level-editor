@@ -1,9 +1,12 @@
-/* 右侧检查器：节点、回话方式、TTS、动画片段 */
+/* 右侧检查器：节点、回话方式、TTS、入场动画、屏幕变化
+   分区可折叠；同一套分区在塔台/地面视图里换成对应的设置面板。 */
 (function () {
   var M = window.IRIS_MODEL;
   var store = null;
   var pane = null;
   var lastScroll = 0;
+  // 低频分区默认折叠，避免检查器一屏滚不到底；展开状态在本次会话内记住
+  var collapsed = { tts: true, enter: true, screen: true };
 
   function init(s) {
     store = s;
@@ -22,6 +25,18 @@
 
   function render() {
     if (!pane) return;
+    var view = window.IRIS_APP ? window.IRIS_APP.getView() : 'flow';
+    if (view === 'tower' && window.IRIS_TOWER && window.IRIS_TOWER.panelHTML) {
+      pane.innerHTML = window.IRIS_TOWER.panelHTML();
+      window.IRIS_TOWER.bindPanel(pane);
+      return;
+    }
+    if (view === 'ground' && window.IRIS_GROUND && window.IRIS_GROUND.panelHTML) {
+      pane.innerHTML = window.IRIS_GROUND.panelHTML();
+      window.IRIS_GROUND.bindPanel(pane);
+      return;
+    }
+
     var sel = store.getSelected();
     lastScroll = pane.scrollTop;
     if (!sel.node) {
@@ -34,14 +49,89 @@
     pane.scrollTop = lastScroll;
     if (sel.segment) bindSegment(sel.node, sel.segment);
     else bindNode(sel.node, sel.option);
+    bindSections();
   }
+
+  /* ------------------------------------------------------------------ 分区外壳 */
+
+  function section(id, title, side, body, opts) {
+    opts = opts || {};
+    var isCollapsed = !!collapsed[id] && !opts.open;
+    return '<section class="insp-section' + (isCollapsed ? ' is-collapsed' : '') + '" data-section="' + id + '"' +
+      (opts.field ? ' data-field="' + opts.field + '"' : '') + '>' +
+      '<div class="insp-section-head">' +
+        '<button class="insp-section-toggle" data-toggle-section="' + id + '" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '">' +
+          '<span class="insp-caret" aria-hidden="true"></span>' +
+          '<span class="insp-section-title">' + title + '</span>' +
+        '</button>' +
+        (side ? '<span class="insp-section-side">' + side + '</span>' : '') +
+      '</div>' +
+      '<div class="insp-section-body">' + body + '</div>' +
+    '</section>';
+  }
+
+  function bindSections() {
+    pane.querySelectorAll('[data-toggle-section]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-toggle-section');
+        var sec = pane.querySelector('[data-section="' + id + '"]');
+        if (!sec) return;
+        var next = !sec.classList.contains('is-collapsed');
+        sec.classList.toggle('is-collapsed', next);
+        btn.setAttribute('aria-expanded', next ? 'false' : 'true');
+        collapsed[id] = next;
+      });
+    });
+  }
+
+  function expandSection(id) {
+    var sec = pane.querySelector('[data-section="' + id + '"]');
+    if (!sec) return null;
+    sec.classList.remove('is-collapsed');
+    collapsed[id] = false;
+    var toggle = sec.querySelector('[data-toggle-section]');
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    return sec;
+  }
+
+  /* 问题面板定位：展开对应分区、滚到字段、闪一下 */
+  function focusField(key) {
+    if (!pane || !key) return;
+    var target = pane.querySelector('[data-field="' + key + '"]');
+    if (!target) return;
+    var sec = target.closest('.insp-section');
+    if (sec && sec.classList.contains('is-collapsed')) expandSection(sec.getAttribute('data-section'));
+    target.scrollIntoView({ block: 'center' });
+    target.classList.remove('is-flash');
+    void target.offsetWidth;
+    target.classList.add('is-flash');
+    var input = target.querySelector('input, textarea');
+    if (input && (key === 'title' || key === 'body' || key === 'voice')) {
+      input.focus({ preventScroll: true });
+      // 如果有别的渲染在这一帧之后替换了面板，再补一次焦点
+      requestAnimationFrame(function () {
+        if (document.activeElement !== input && input.isConnected) input.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------ 空态 */
 
   function emptyHTML() {
     return '<div class="inspector-empty">' +
-      window.IRIS_ICON('dialog', 26) +
-      '<div class="empty-title">选择一个节点</div>' +
-      '<button class="btn" data-empty-add="dialog">' + window.IRIS_ICON('plus', 14) + ' 添加对话节点</button>' +
-      '<button class="btn" data-empty-add="end">' + window.IRIS_ICON('flag', 14) + ' 添加结局节点</button>' +
+      '<div class="empty-mark">' + window.IRIS_ICON('target', 20) + '</div>' +
+      '<div class="empty-title">这里显示选中节点的设置</div>' +
+      '<div class="empty-text">点画布上的节点卡片、左栏大纲，或问题面板里的一条问题。</div>' +
+      '<div class="empty-steps">' +
+        '<div class="empty-step"><span class="empty-num">1</span><span><b>选中节点</b><em>在画布或大纲里点一下</em></span></div>' +
+        '<div class="empty-step"><span class="empty-num">2</span><span><b>写内容与回话方式</b><em>选项制或语音回答</em></span></div>' +
+        '<div class="empty-step"><span class="empty-num">3</span><span><b>拖连线到下一节点</b><em>拖选项右侧的小圆点</em></span></div>' +
+      '</div>' +
+      '<div class="empty-actions">' +
+        '<button class="btn" data-empty-add="dialog">' + window.IRIS_ICON('plus', 14) + ' 添加对话节点</button>' +
+        '<button class="btn" data-empty-add="end">' + window.IRIS_ICON('flag', 14) + ' 添加结局节点</button>' +
+        '<button class="btn btn-ghost" data-empty-start>选中开始节点</button>' +
+      '</div>' +
     '</div>';
   }
 
@@ -51,7 +141,11 @@
         window.IRIS_GRAPH.addNodeAtCenter(btn.getAttribute('data-empty-add'));
       });
     });
+    var startBtn = pane.querySelector('[data-empty-start]');
+    if (startBtn) startBtn.addEventListener('click', function () { store.selectNode(store.mission.start); });
   }
+
+  /* ------------------------------------------------------------------ 节点 */
 
   function nodeHTML(n, focusedOption) {
     var isEnd = n.type === 'end';
@@ -70,48 +164,45 @@
       '</div>';
 
     var content =
-      '<section class="insp-section">' +
-        '<div class="insp-section-head">' +
-          '<div class="insp-section-title">弹窗内容</div>' +
-          (isStart
-            ? '<span class="save-status">开始节点</span>'
-            : '<button class="btn btn-sm" data-act="set-start">设为开始节点</button>') +
-        '</div>' +
+      section('content', '弹窗内容',
+        isStart ? '<span class="insp-badge is-start">开始节点</span>'
+                : '<button class="btn btn-sm" data-act="set-start">设为开始节点</button>',
         '<div class="insp-stack">' +
-          '<div class="field">' +
+          '<div class="field" data-field="title">' +
             '<div class="field-label"><span>标题</span><span class="counter' + (titleLen > 20 ? ' is-warn' : '') + '" id="titleCount">' + titleLen + ' / 20</span></div>' +
             '<input class="input" id="nodeTitle" value="' + window.IRIS_ESCAPE(n.title) + '">' +
           '</div>' +
-          '<div class="field">' +
+          '<div class="field" data-field="body">' +
             '<div class="field-label"><span>正文</span><span class="counter' + (bodyLen > 220 ? ' is-over' : '') + '" id="bodyCount">' + bodyLen + ' / 220</span></div>' +
             '<textarea class="textarea" id="nodeBody">' + window.IRIS_ESCAPE(n.body) + '</textarea>' +
           '</div>' +
           (isEnd
-            ? '<div class="field"><div class="field-label"><span>结局结果</span></div>' +
+            ? '<div class="field" data-field="result"><div class="field-label"><span>结局结果</span></div>' +
                 '<div class="segmented" data-result>' +
                   '<button data-result-val="pass" class="' + (n.result === 'pass' ? 'is-on' : '') + '">通过</button>' +
                   '<button data-result-val="fail" class="' + (n.result === 'fail' ? 'is-on' : '') + '">失败</button>' +
                 '</div></div>'
             : '') +
-        '</div>' +
-      '</section>' +
+        '</div>') +
       (isEnd ? '' : answerSection(isVoice)) +
       (isEnd ? '' : (isVoice ? voiceSection(n) : optionsSection(options, focusedOption))) +
       ttsSection(tts, n) +
       enterSection(n) +
-      screenSection(n);
+      screenSection(n, focusedOption);
 
     return head + content;
   }
 
   function answerSection(isVoice) {
-    return '<section class="insp-section">' +
-      '<div class="insp-section-head"><div class="insp-section-title">回话方式</div></div>' +
-      '<div class="segmented" data-answer>' +
+    return section('answer', '回话方式', '',
+      '<div class="segmented" data-field="answer" data-answer>' +
         '<button data-answer-val="options" class="' + (isVoice ? '' : 'is-on') + '">选项</button>' +
-        '<button data-answer-val="voice" class="' + (isVoice ? 'is-on' : '') + '">语音识别</button>' +
+        '<button data-answer-val="voice" class="' + (isVoice ? 'is-on' : '') + '">语音回答</button>' +
       '</div>' +
-    '</section>';
+      '<div class="hint-text section-hint">' + (isVoice
+        ? '玩家口述回答，节点只有「匹配成功 / 未匹配」两条连线。'
+        : '玩家点击选项回答，每条选项各有一个连线口。') + '</div>',
+      { open: true });
   }
 
   function ttsSection(tts, n) {
@@ -142,17 +233,15 @@
         '</div>';
     }
 
-    return '<section class="insp-section">' +
-      '<div class="insp-section-head"><div class="insp-section-title">朗读</div>' +
-        '<span class="insp-type">' + (tts.mode === 'tts' ? 'TTS' : (tts.mode === 'clip' ? 'CLIP' : 'OFF')) + '</span>' +
-      '</div>' +
+    return section('tts', '朗读',
+      '<span class="insp-type">' + (tts.mode === 'tts' ? 'TTS' : (tts.mode === 'clip' ? '预置音频' : '关闭')) + '</span>',
       '<div class="segmented" data-tts-mode>' +
         '<button data-mode="none" class="' + (tts.mode === 'none' ? 'is-on' : '') + '">无</button>' +
         '<button data-mode="clip" class="' + (tts.mode === 'clip' ? 'is-on' : '') + '">预置音频</button>' +
         '<button data-mode="tts" class="' + (tts.mode === 'tts' ? 'is-on' : '') + '">TTS</button>' +
       '</div>' +
-      (body ? '<div class="insp-stack" style="margin-top:12px">' + body + '</div>' : '') +
-    '</section>';
+      (body ? '<div class="insp-stack" style="margin-top:12px">' + body + '</div>' : ''),
+      { field: 'tts' });
   }
 
   function keywordChips(list) {
@@ -165,37 +254,34 @@
   function branchSummary(n) {
     var rows = [['ok', '匹配成功'], ['miss', '未匹配']].map(function (d) {
       var t = M.getNode(store.mission, M.getVoiceTarget(n, d[0]));
-      return '<div class="branch-row' + (t ? '' : ' is-missing') + '" data-branch-go="' + (t ? t.id : '') + '">' +
+      return '<div class="branch-row' + (t ? '' : ' is-missing') + '" data-branch-go="' + (t ? window.IRIS_ESCAPE(t.id) : '') + '">' +
         '<span class="branch-name">' + d[1] + '</span>' +
-        '<span class="branch-target">' + (t ? window.IRIS_ESCAPE(t.title || t.id) : '未连接') + '</span>' +
+        '<span class="branch-target">' + (t ? window.IRIS_ESCAPE(t.title || '未命名节点') : '未连接') + '</span>' +
         '</div>';
     }).join('');
-    return '<div class="branch-list">' + rows + '</div>';
+    return '<div class="branch-list" data-field="voice-branch">' + rows + '</div>';
   }
 
   function voiceSection(n) {
     var v = n.voice || M.defaultVoice();
     var len = M.visibleLength(v.expect);
-    return '<section class="insp-section">' +
-      '<div class="insp-section-head">' +
-        '<div class="insp-section-title">语音回答</div>' +
-        '<span class="insp-type" id="kwCount">' + (v.keywords.length ? v.keywords.length + ' 个关键词' : '未设关键词') + '</span>' +
-      '</div>' +
+    return section('voice', '语音回答',
+      '<span class="insp-type" id="kwCount">' + (v.keywords.length ? v.keywords.length + ' 个关键词' : '未设关键词') + '</span>',
       '<div class="insp-stack">' +
-        '<div class="field">' +
+        '<div class="field" data-field="voice">' +
           '<div class="field-label"><span>理想语句</span><span class="counter' + (len > 32 ? ' is-warn' : '') + '" id="expectCount">' + len + ' / 32</span></div>' +
           '<textarea class="textarea" id="voiceExpect">' + window.IRIS_ESCAPE(v.expect) + '</textarea>' +
         '</div>' +
-        '<div class="field">' +
+        '<div class="field" data-field="voice-kw">' +
           '<div class="field-label"><span>必要关键词</span></div>' +
           '<div class="kw-box" id="kwBox">' +
             '<div class="kw-chips" id="kwChips">' + keywordChips(v.keywords) + '</div>' +
-            '<input class="kw-input" id="kwInput" spellcheck="false" autocomplete="off">' +
+            '<input class="kw-input" id="kwInput" spellcheck="false" autocomplete="off" placeholder="回车添加">' +
           '</div>' +
         '</div>' +
         branchSummary(n) +
-      '</div>' +
-    '</section>';
+      '</div>',
+      { open: true });
   }
 
   function optionsSection(options, focusedOption) {
@@ -211,60 +297,87 @@
         return '<option value="' + id + '"' + (play && play.preset === id ? ' selected' : '') + '>' + window.IRIS_ESCAPE(p.label) + '</option>';
       }).join('');
 
-      return '<div class="option-card' + (focused ? ' is-focused' : '') + '" data-option-card="' + o.id + '">' +
+      var oid = window.IRIS_ESCAPE(o.id);
+      return '<div class="option-card' + (focused ? ' is-focused' : '') + '" data-option-card="' + oid + '" data-field="option:' + oid + '">' +
         '<div class="option-head">' +
           '<span class="option-letter">' + M.letter(i) + '</span>' +
           '<span style="flex:1"></span>' +
-          '<button class="icon-btn icon-btn-sm" data-del-option="' + o.id + '" title="删除选项">' + window.IRIS_ICON('trash', 12) + '</button>' +
+          '<button class="icon-btn icon-btn-sm" data-del-option="' + oid + '" title="删除选项">' + window.IRIS_ICON('trash', 12) + '</button>' +
         '</div>' +
         '<div class="option-body">' +
-          '<input class="input" data-opt-label="' + o.id + '" value="' + window.IRIS_ESCAPE(o.label) + '">' +
-          '<div class="segmented" data-opt-judge="' + o.id + '">' +
+          '<input class="input" data-opt-label="' + oid + '" value="' + window.IRIS_ESCAPE(o.label) + '" aria-label="选项文案">' +
+          '<div class="segmented" data-opt-judge="' + oid + '">' +
             '<button data-judge="neutral" class="' + (o.judge === 'neutral' ? 'is-on' : '') + '">中性</button>' +
             '<button data-judge="correct" class="' + (o.judge === 'correct' ? 'is-on' : '') + '">正确</button>' +
             '<button data-judge="wrong" class="' + (o.judge === 'wrong' ? 'is-on' : '') + '">错误</button>' +
           '</div>' +
           '<div class="option-anim">' +
-            '<select class="select" data-opt-play="' + o.id + '">' + presetOpts + '</select>' +
-            '<input class="input" type="number" min="0.1" step="0.5" data-opt-dur="' + o.id + '" value="' + (play ? play.duration : '') + '" ' + (play ? '' : 'disabled') + ' title="动画时长（秒）">' +
+            '<select class="select" data-opt-play="' + oid + '">' + presetOpts + '</select>' +
+            '<input class="input" type="number" min="0.1" step="0.5" data-opt-dur="' + oid + '" value="' + (play ? play.duration : '') + '" ' + (play ? '' : 'disabled') + ' title="动画时长（秒）">' +
           '</div>' +
-          '<button class="opt-screen' + (o.screen ? ' has-patch' : '') + '" data-opt-screen="' + o.id + '">' +
-            '<span class="opt-screen-label">屏幕</span>' +
+          '<button class="opt-screen' + (o.screen ? ' has-patch' : '') + '" data-opt-screen="' + oid + '" title="在下方「屏幕变化」里编辑">' +
+            '<span class="opt-screen-label">屏幕变化</span>' +
             '<span class="opt-screen-text">' + window.IRIS_ESCAPE(o.screen ? (M.describeScreenPatch(o.screen) || '已设置') : '点击不改屏幕') + '</span>' +
           '</button>' +
         '</div>' +
       '</div>';
     }).join('');
 
-    return '<section class="insp-section">' +
-      '<div class="insp-section-head">' +
-        '<div class="insp-section-title">选项</div>' +
-        '<button class="btn btn-sm" data-act="add-option">' + window.IRIS_ICON('plus', 12) + ' 添加</button>' +
-      '</div>' +
-      '<div class="insp-stack">' + (cards || '<div class="hint-text">还没有选项。</div>') + '</div>' +
-    '</section>';
+    return section('options', '选项',
+      '<button class="btn btn-sm" data-act="add-option">' + window.IRIS_ICON('plus', 12) + ' 添加</button>',
+      '<div class="insp-stack" data-field="options">' + (cards || '<div class="hint-text">还没有选项，流程会断在这里。</div>') + '</div>',
+      { open: true });
   }
 
   function enterSection(n) {
     var segments = (n.enter || []).slice().sort(function (a, b) { return a.start - b.start; });
+    var total = segments.reduce(function (m, s) { return Math.max(m, s.start + s.duration); }, 0);
     var rows = segments.map(function (s) {
       var p = window.IRIS_PRESETS[s.preset];
       var selected = store.selection.segmentId === s.id;
-      return '<div class="seg-row' + (selected ? ' is-selected' : '') + '" data-seg="' + s.id + '">' +
+      var sid = window.IRIS_ESCAPE(s.id);
+      return '<div class="seg-row' + (selected ? ' is-selected' : '') + '" data-seg="' + sid + '">' +
         '<span class="seg-kind' + (p && p.kind === 'scene' ? ' is-scene' : '') + '"></span>' +
         '<span class="seg-name">' + window.IRIS_ESCAPE(p ? p.label : s.preset) + '</span>' +
         '<span class="seg-time">' + s.start.toFixed(1) + '–' + (s.start + s.duration).toFixed(1) + 's</span>' +
-        '<button class="seg-del" data-del-seg="' + s.id + '" title="删除片段">' + window.IRIS_ICON('close', 12) + '</button>' +
+        '<button class="seg-del" data-del-seg="' + sid + '" title="删除片段">' + window.IRIS_ICON('close', 12) + '</button>' +
       '</div>';
     }).join('');
 
-    return '<section class="insp-section">' +
-      '<div class="insp-section-head">' +
-        '<div class="insp-section-title">入场动画</div>' +
-        '<button class="btn btn-sm" data-act="add-seg">' + window.IRIS_ICON('plus', 12) + ' 添加</button>' +
+    return section('enter', '入场动画',
+      '<span class="insp-type">' + (segments.length ? segments.length + ' 段 · ' + total.toFixed(1) + 's' : '未设置') + '</span>',
+      '<div class="seg-list" data-field="enter">' + (rows || '<div class="hint-text">还没有入场动画。</div>') + '</div>' +
+      '<div class="hint-text section-hint">时序在下方「入场动画时间轴」里拖动；点片段可调参数。</div>',
+      { field: 'enter' });
+  }
+
+  function screenSection(n, focusedOption) {
+    var patch = n.screen;
+    var optPatch = focusedOption ? focusedOption.screen : null;
+    var sum = patch ? (M.describeScreenPatch(patch) || '已设置') : '不改变屏幕';
+    var side = '<span class="insp-type">' + window.IRIS_ESCAPE(sum) + '</span>' +
+      '<button class="btn btn-sm" data-act="goto-tower">在塔台查看</button>';
+
+    var body =
+      '<div class="field" data-field="patch-node">' +
+        '<div class="field-label"><span>进入节点时</span><span class="counter">' + (patch ? '已覆盖' : '不改屏幕') + '</span></div>' +
+        '<div class="patch-block" data-patch-scope="node">' + patchBlockHTML(patch) + '</div>' +
       '</div>' +
-      '<div class="seg-list">' + (rows || '<div class="hint-text">还没有入场动画。</div>') + '</div>' +
-    '</section>';
+      (focusedOption
+        ? '<div class="field" data-field="patch-option">' +
+            '<div class="field-label"><span>点击选项「' + window.IRIS_ESCAPE(focusedOption.label || '未命名选项') + '」时</span>' +
+            '<span class="counter">' + (optPatch ? '已覆盖' : '不改屏幕') + '</span></div>' +
+            '<div class="patch-block" data-patch-scope="option">' + patchBlockHTML(optPatch) + '</div>' +
+          '</div>'
+        : '<div class="hint-text">选中一条选项，这里会多出「点击选项时」的屏幕变化。</div>') +
+      '<div class="hint-text section-hint">只勾选需要覆盖的字段，未勾选的沿用上一状态。</div>';
+
+    return section('screen', '屏幕变化', side, body, { field: 'screen' });
+  }
+
+  function patchBlockHTML(patch) {
+    if (window.IRIS_TOWER && window.IRIS_TOWER.patchBlockHTML) return window.IRIS_TOWER.patchBlockHTML(patch);
+    return '<div class="hint-text">塔台模块未载入。</div>';
   }
 
   function segmentHTML(node, seg) {
@@ -302,40 +415,22 @@
         '<div class="insp-title" style="text-align:right">动画片段</div>' +
         '<button class="icon-btn icon-btn-sm" data-act="delete-seg" title="删除片段">' + window.IRIS_ICON('trash', 14) + '</button>' +
       '</div>' +
-      '<section class="insp-section">' +
-        '<div class="insp-stack">' +
-          '<div class="field"><div class="field-label"><span>所属节点</span></div><div class="hint-text" style="font-size:12.5px;color:var(--ink-2)">' + window.IRIS_ESCAPE(node.title || node.id) + '</div></div>' +
+      section('seg-base', '片段', '', '<div class="insp-stack">' +
+          '<div class="field"><div class="field-label"><span>所属节点</span></div><div class="hint-text">' + window.IRIS_ESCAPE(node.title || '未命名节点') + '</div></div>' +
           '<div class="field"><div class="field-label"><span>预设</span></div><select class="select" id="segPreset">' + presetOpts + '</select></div>' +
           '<div class="field"><div class="field-label"><span>说明</span></div><div class="hint-text">' + window.IRIS_ESCAPE(p.desc || '') + '</div></div>' +
-        '</div>' +
-      '</section>' +
-      '<section class="insp-section">' +
-        '<div class="insp-section-title" style="margin-bottom:10px">时序</div>' +
-        '<div class="insp-stack">' +
+        '</div>', { open: true }) +
+      section('seg-time', '时序', '', '<div class="insp-stack">' +
           '<div class="insp-row">' +
             '<div class="field"><div class="field-label"><span>开始</span><span class="counter">s</span></div><input class="input" id="segStart" type="number" min="0" step="0.1" value="' + seg.start + '"></div>' +
             '<div class="field"><div class="field-label"><span>时长</span><span class="counter">s</span></div><input class="input" id="segDuration" type="number" min="0.1" step="0.1" value="' + seg.duration + '"></div>' +
           '</div>' +
           '<div class="field"><div class="field-label"><span>缓动</span></div><select class="select" id="segEasing">' + easingOpts + '</select></div>' +
-        '</div>' +
-      '</section>' +
-      (params ? '<section class="insp-section"><div class="insp-section-title" style="margin-bottom:10px">参数</div><div class="insp-stack">' + params + '</div></section>' : '');
+        '</div>', { open: true }) +
+      (params ? section('seg-params', '参数', '', '<div class="insp-stack">' + params + '</div>', { open: true }) : '');
   }
 
-  function screenSection(n) {
-    var patch = n.screen;
-    var sum = patch ? M.describeScreenPatch(patch) : '';
-    return '<section class="insp-section">' +
-      '<div class="insp-section-head">' +
-        '<div class="insp-section-title">塔台屏幕</div>' +
-        '<button class="btn btn-sm" data-act="edit-screen">' + (patch ? '编辑' : '添加变化') + '</button>' +
-      '</div>' +
-      '<div class="tw-summary' + (patch ? ' has-patch' : '') + '">' +
-        '<span class="tw-summary-when">进入节点时</span>' +
-        '<span class="tw-summary-text">' + window.IRIS_ESCAPE(sum || '不改变屏幕') + '</span>' +
-      '</div>' +
-    '</section>';
-  }
+  /* ------------------------------------------------------------------ 绑定 */
 
   function bindNode(n, focusedOption) {
     var nodeId = n.id;
@@ -402,6 +497,7 @@
     bindVoiceAnswer(nodeId);
     bindOptions(nodeId);
     bindEnter(nodeId);
+    bindPatchBlocks(nodeId, focusedOption);
 
     pane.querySelectorAll('[data-act]').forEach(function (btn) {
       var act = btn.getAttribute('data-act');
@@ -409,7 +505,7 @@
         btn.addEventListener('click', function () {
           window.IRIS_UI.confirm({
             title: '删除节点',
-            text: '删除「' + (n.title || n.id) + '」？指向它的连线会一并清除。',
+            text: '删除「' + (n.title || '未命名节点') + '」？指向它的连线会一并清除。',
             okText: '删除',
             danger: true
           }).then(function (ok) {
@@ -425,9 +521,9 @@
         btn.addEventListener('click', function () {
           window.IRIS_PREVIEW.open(nodeId);
         });
-      } else if (act === 'edit-screen') {
+      } else if (act === 'goto-tower') {
         btn.addEventListener('click', function () {
-          window.IRIS_TOWER.openPatchEditor({ kind: 'node', nodeId: nodeId });
+          if (window.IRIS_TOWER) window.IRIS_TOWER.openLinkage({ kind: focusedOption ? 'option' : 'node', nodeId: nodeId, optionId: focusedOption ? focusedOption.id : null });
         });
       } else if (act === 'tts-test') {
         btn.addEventListener('click', function () {
@@ -440,6 +536,37 @@
         });
       }
     });
+  }
+
+  /* 屏幕变化：节点补丁 + 选中选项的补丁，复用塔台的字段表单 */
+  function bindPatchBlocks(nodeId, focusedOption) {
+    if (!window.IRIS_TOWER || !window.IRIS_TOWER.bindPatchBlock) return;
+    var nodeBlock = pane.querySelector('[data-patch-scope="node"]');
+    if (nodeBlock) {
+      window.IRIS_TOWER.bindPatchBlock(nodeBlock, function () {
+        return { kind: 'node', nodeId: nodeId };
+      }, function () { refreshPatchSummary('node'); });
+    }
+    var optBlock = pane.querySelector('[data-patch-scope="option"]');
+    if (optBlock && focusedOption) {
+      window.IRIS_TOWER.bindPatchBlock(optBlock, function () {
+        return { kind: 'option', nodeId: nodeId, optionId: focusedOption.id };
+      }, function () { refreshPatchSummary('option'); });
+    }
+  }
+
+  function refreshPatchSummary(scope) {
+    var field = pane.querySelector('[data-field="patch-' + scope + '"]');
+    if (!field) return;
+    var counter = field.querySelector('.counter');
+    var block = field.querySelector('.patch-block');
+    if (!counter || !block) return;
+    var n = store.getSelected();
+    var patch = scope === 'option'
+      ? (n.option ? n.option.screen : null)
+      : (n.node ? n.node.screen : null);
+    counter.textContent = patch ? '已覆盖' : '不改屏幕';
+    block.classList.toggle('is-dirty', !!patch);
   }
 
   function bindTTS(nodeId) {
@@ -668,13 +795,11 @@
       });
     });
 
+    // 选项上的「屏幕变化」不再另开弹窗：选中该选项，滚到同一处分区
     pane.querySelectorAll('[data-opt-screen]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        window.IRIS_TOWER.openPatchEditor({
-          kind: 'option',
-          nodeId: nodeId,
-          optionId: btn.getAttribute('data-opt-screen')
-        });
+        store.selectOption(nodeId, btn.getAttribute('data-opt-screen'));
+        focusField('screen');
       });
     });
 
@@ -698,15 +823,6 @@
         store.deleteSegment(nodeId, segId);
       });
     });
-
-    var add = pane.querySelector('[data-act="add-seg"]');
-    if (add) {
-      add.addEventListener('click', function () {
-        window.IRIS_UI.pickPreset({ title: '添加入场动画' }).then(function (presetId) {
-          if (presetId) store.addSegment(nodeId, presetId);
-        });
-      });
-    }
   }
 
   function bindSegment(node, seg) {
@@ -802,5 +918,5 @@
     if (d && document.activeElement !== d) d.value = sel.segment.duration;
   }
 
-  window.IRIS_INSPECTOR = { init: init, render: render };
+  window.IRIS_INSPECTOR = { init: init, render: render, focusField: focusField };
 })();

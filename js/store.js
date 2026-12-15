@@ -1,7 +1,35 @@
 /* 状态管理：唯一 mission、选择态、历史、自动保存 */
 (function () {
-  var KEY = 'iris.level.editor.v04';
+  var KEY = window.IRIS_VERSION.storage;
   var M = window.IRIS_MODEL;
+
+  function readPayload(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || !data.mission || !Array.isArray(data.mission.nodes)) return null;
+      return data;
+    } catch (e) { return null; }
+  }
+
+  /* 旧存档 key 回退：当前 key 缺失时找同前缀的历史存档，取出最新一份并迁到当前 key */
+  function findLegacyKey() {
+    var prefix = KEY.replace(/[^.]*$/, '');
+    var best = null;
+    var bestAt = -1;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key || key === KEY || key.indexOf(prefix) !== 0) continue;
+        var data = readPayload(key);
+        if (!data) continue;
+        var at = Number(data.savedAt) || 0;
+        if (at > bestAt) { bestAt = at; best = key; }
+      }
+    } catch (e) { return null; }
+    return best;
+  }
 
   function Store() {
     this.mission = null;
@@ -267,28 +295,23 @@
   };
 
   Store.prototype.loadSaved = function () {
+    var data = readPayload(KEY);
+    if (data) return data;
+    var legacyKey = findLegacyKey();
+    if (!legacyKey) return null;
+    data = readPayload(legacyKey);
+    if (!data) return null;
+    // 旧版本存档先按当前版本归一化，再写回当前 key；旧 key 保留，避免迁移失败时丢数据
+    data.mission = M.normalizeMission(data.mission);
     try {
-      var raw = localStorage.getItem(KEY);
-      if (!raw) return null;
-      var data = JSON.parse(raw);
-      if (!data || !data.mission || !Array.isArray(data.mission.nodes)) return null;
-      return data;
-    } catch (e) { return null; }
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch (e) { /* 写不进去就先只用内存里的数据继续 */ }
+    return data;
   };
 
   Store.prototype.exportObject = function () {
-    var m = M.normalizeMission(this.mission);
-    return {
-      schema: m.schema,
-      id: m.id,
-      title: m.title,
-      presetLib: 'iris.presets/0.2',
-      asr: m.asr,
-      tower: m.tower,
-      aircraft: m.aircraft,
-      start: m.start,
-      nodes: m.nodes
-    };
+    // 归一化已经保留未知字段，直接导出即可保证「导入 → 导出」幂等
+    return M.normalizeMission(this.mission);
   };
 
   Store.prototype.replaceMission = function (mission) {
