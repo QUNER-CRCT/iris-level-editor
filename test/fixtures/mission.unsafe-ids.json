@@ -1,0 +1,40 @@
+{
+  "schema": "iris.mission/0.4",
+  "id": "unsafe/../ids",
+  "title": "危险 id 样例",
+  "start": "n\" onmouseover=\"alert(1)",
+  "nodes": [
+    {
+      "id": "n\" onmouseover=\"alert(1)",
+      "type": "dialog",
+      "x": 0,
+      "y": 0,
+      "title": "<img src=x onerror=alert(1)>",
+      "body": "正文",
+      "tts": { "mode": "none", "voice": "", "rate": 1, "pitch": 1, "volume": 1, "clip": "" },
+      "enter": [
+        { "id": "seg'\"><script>", "preset": "panel_in", "start": 0, "duration": 0.4, "easing": "outCubic", "params": {} }
+      ],
+      "options": [
+        {
+          "id": "o'><script>alert(1)</script>",
+          "label": "去结局",
+          "judge": "neutral",
+          "actions": [{ "type": "goto", "target": "<b>end</b>" }]
+        }
+      ]
+    },
+    {
+      "id": "<b>end</b>",
+      "type": "end",
+      "x": 300,
+      "y": 0,
+      "title": "结束",
+      "body": "完",
+      "result": "pass",
+      "tts": { "mode": "none", "voice": "", "rate": 1, "pitch": 1, "volume": 1, "clip": "" },
+      "enter": [],
+      "options": []
+    }
+  ]
+}

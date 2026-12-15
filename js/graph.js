@@ -53,7 +53,7 @@
     var title = window.IRIS_ESCAPE(n.title || '未命名节点');
     var body = String(n.body || '').trim();
     var kindText = isEnd ? '结局' : (isVoice ? '语音' : '对话');
-    var startMark = isStart ? '<span class="node-start-inline">起点</span>' : '';
+    var startMark = isStart ? '<span class="node-start-inline">开始</span>' : '';
     var resultBadge = isEnd ? '<span class="node-result ' + (n.result === 'fail' ? 'fail' : 'pass') + '">' + (n.result === 'fail' ? '失败' : '通过') + '</span>' : '';
 
     var optionsHTML = '';
@@ -61,7 +61,7 @@
       optionsHTML = '<div class="node-options">' + (isVoice ? branchRows(n) : optionRows(n)) + '</div>';
     }
 
-    return '<div class="' + cls + '" data-node="' + n.id + '" style="left:' + n.x + 'px;top:' + n.y + 'px;height:' + h + 'px">' +
+    return '<div class="' + cls + '" data-node="' + window.IRIS_ESCAPE(n.id) + '" style="left:' + n.x + 'px;top:' + n.y + 'px;height:' + h + 'px">' +
       '<div class="node-head" data-drag>' +
         '<span class="node-kind">' + kindText + '</span>' +
         '<span class="node-title">' + title + '</span>' +
@@ -78,11 +78,11 @@
       var target = M.getGotoTarget(o);
       var missing = !target || !M.getNode(store.mission, target);
       var active = store.selection.nodeId === n.id && store.selection.optionId === o.id;
-      return '<div class="node-option' + (active ? ' is-active' : '') + '" data-option="' + o.id + '" title="' + window.IRIS_ESCAPE(o.label) + '">' +
+      return '<div class="node-option' + (active ? ' is-active' : '') + '" data-option="' + window.IRIS_ESCAPE(o.id) + '" title="' + window.IRIS_ESCAPE(o.label) + '">' +
         '<span class="node-option-letter">' + M.letter(i) + '</span>' +
         '<span class="node-option-label">' + window.IRIS_ESCAPE(o.label || '未命名选项') + '</span>' +
         (missing ? '<span class="node-option-missing" title="未连接"></span>' : '') +
-        '<span class="node-port" data-port="' + o.id + '" title="拖动连线"></span>' +
+        '<span class="node-port" data-port="' + window.IRIS_ESCAPE(o.id) + '" title="拖动连线"></span>' +
         '</div>';
     }).join('');
   }
@@ -123,7 +123,7 @@
         var dx = Math.abs(tx - sx);
         var c = Math.max(44, Math.min(180, dx * 0.5));
         var d = 'M' + sx + ' ' + sy + ' C' + (sx + c) + ' ' + sy + ', ' + (tx - c) + ' ' + ty + ', ' + tx + ' ' + ty;
-        svg += '<path class="edge-hit" data-node="' + n.id + '" data-option="' + key + '" d="' + d + '"></path>' +
+        svg += '<path class="edge-hit" data-node="' + window.IRIS_ESCAPE(n.id) + '" data-option="' + window.IRIS_ESCAPE(key) + '" d="' + d + '"></path>' +
           '<path class="edge' + (active ? ' is-active' : '') + '" d="' + d + '" marker-end="url(#' + (active ? 'arrow-active' : 'arrow-neutral') + ')"></path>';
       };
 
@@ -175,7 +175,10 @@
       el.classList.toggle('is-active', !!connect && card && card.getAttribute('data-node') === connect.nodeId && connect.optionId === 'voice:' + key);
     });
     if (connect) {
-      nodeLayer.querySelectorAll('.node-card[data-node="' + connect.nodeId + '"] .node-port').forEach(function (el) {
+      // 不用拼接选择器：id 来自 mission.json，拼进 CSS 选择器会破坏匹配
+      nodeLayer.querySelectorAll('.node-card .node-port').forEach(function (el) {
+        var card = el.closest('.node-card');
+        if (!card || card.getAttribute('data-node') !== connect.nodeId) return;
         if (el.getAttribute('data-port') === connect.optionId) el.classList.add('is-armed');
       });
     }
@@ -401,17 +404,6 @@
     });
   }
 
-  function focusStart() {
-    var n = M.getNode(store.mission, store.mission.start);
-    if (!n || !viewport) return;
-    var rect = viewport.getBoundingClientRect();
-    store.setView({
-      x: rect.width * 0.34 - (n.x + M.NODE_W / 2),
-      y: rect.height / 2 - (n.y + M.nodeHeight(n) / 2),
-      scale: 1
-    });
-  }
-
   function fit() {
     var m = store.mission;
     if (!m || !m.nodes.length) return;
@@ -423,11 +415,13 @@
       maxY = Math.max(maxY, n.y + M.nodeHeight(n));
     });
     var rect = viewport.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 80) return;
     var pad = 40;
     var w = Math.max(1, maxX - minX);
     var h = Math.max(1, maxY - minY);
+    // 下限与 store.setView 的缩放范围一致：整张流程图必须能缩进画布，而不是卡在 85%
     var scale = Math.min(1.15, Math.min((rect.width - pad * 2) / w, (rect.height - pad * 2) / h));
-    scale = Math.max(0.85, scale);
+    scale = Math.max(0.35, Math.round(scale * 100) / 100);
     store.setView({
       x: (rect.width - w * scale) / 2 - minX * scale,
       y: (rect.height - h * scale) / 2 - minY * scale,
@@ -446,7 +440,6 @@
   window.IRIS_GRAPH = {
     init: init,
     fit: fit,
-    focusStart: focusStart,
     zoomBy: zoomBy,
     addNodeAtCenter: addNodeAtCenter,
     cancelConnect: function () { store.setConnect(null); }

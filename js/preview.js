@@ -1,4 +1,5 @@
-/* 浏览器试玩：弹窗、选项、场景动画与 TTS 的逻辑预览 */
+/* 浏览器试玩：弹窗、选项、场景动画与 TTS 的逻辑预览
+   状态条与事件日志只展示真实存在的状态；无法判定的地方（是否真的出声、识别置信度）直接标注。 */
 (function () {
   var M = window.IRIS_MODEL;
   var store = null;
@@ -22,6 +23,7 @@
       return;
     }
     close(true);
+    var entry = deriveEntryScreen(start);
     state = {
       token: 0,
       muted: false,
@@ -32,11 +34,73 @@
       skipTypewriter: null,
       voice: null,
       voiceSession: null,
-      screen: M.clone(store.mission.tower.radar)
+      screen: entry.screen,
+      entry: entry,
+      log: [],
+      startedAt: Date.now(),
+      logOpen: true
     };
     root.innerHTML = template();
     bind();
+    if (entry.derived) {
+      logEvent('state', '起始屏幕状态按上游连线推定（' + entry.path.length + ' 步回溯），多上游路径时可能与真机不同');
+    } else {
+      logEvent('state', start === store.mission.start ? '从开始节点起播，屏幕用塔台基础态' : '该节点没有可回溯的上游连线，屏幕用塔台基础态');
+    }
     runNode(start, true);
+  }
+
+  /* 从某个节点起播时，用上游连线回溯推一个屏幕状态：
+     走一遍 start → 目标节点的连线，沿途应用选项与节点上的屏幕变化。
+     只做「能解释得通」的推定，推不出来就退回基础态并在状态条标注。 */
+  function deriveEntryScreen(startId) {
+    var base = M.clone(store.mission.tower.radar);
+    var mission = store.mission;
+    var origin = { screen: base, derived: false, path: [] };
+    if (!mission.start || startId === mission.start) return origin;
+
+    var visited = {};
+    var queue = [{ id: mission.start, path: [] }];
+    visited[mission.start] = true;
+    var found = null;
+    while (queue.length) {
+      var cur = queue.shift();
+      if (cur.id === startId && cur.path.length) { found = cur.path; break; }
+      var node = M.getNode(mission, cur.id);
+      if (!node) continue;
+      outgoing(node).forEach(function (edge) {
+        if (!edge.target || visited[edge.target] || !M.getNode(mission, edge.target)) return;
+        visited[edge.target] = true;
+        queue.push({ id: edge.target, path: cur.path.concat([{ from: node.id, edge: edge }]) });
+      });
+    }
+    if (!found) return origin;
+
+    var screen = M.clone(base);
+    found.forEach(function (step, i) {
+      if (step.edge.option && step.edge.option.screen) screen = M.applyScreenPatch(screen, step.edge.option.screen);
+      if (i < found.length - 1) {
+        var next = M.getNode(mission, step.edge.target);
+        if (next && next.screen) screen = M.applyScreenPatch(screen, next.screen);
+      }
+    });
+    return { screen: screen, derived: true, path: found };
+  }
+
+  function outgoing(node) {
+    var list = [];
+    if (M.isVoiceNode(node)) {
+      ['ok', 'miss'].forEach(function (key) {
+        var t = M.getVoiceTarget(node, key);
+        if (t) list.push({ target: t, option: null, branch: key });
+      });
+      return list;
+    }
+    (node.options || []).forEach(function (o) {
+      var t = M.getGotoTarget(o);
+      if (t) list.push({ target: t, option: o });
+    });
+    return list;
   }
 
   function close(silent) {
@@ -56,15 +120,24 @@
   function template() {
     return '<div class="preview has-screens">' +
       '<div class="preview-head">' +
-        '<span class="preview-tag">逻辑预览</span>' +
+        '<span class="preview-tag">试玩预览</span>' +
         '<span class="preview-title" id="pvTitle"></span>' +
         '<div class="preview-head-actions">' +
           '<button class="pv-btn is-on" id="pvScreenBtn">' + window.IRIS_ICON('layers', 14) + '<span>塔台屏</span></button>' +
           '<button class="pv-btn" id="pvMute">' + window.IRIS_ICON('volume', 14) + '<span>语音</span></button>' +
           '<button class="pv-btn" id="pvReplay">' + window.IRIS_ICON('restart', 14) + '<span>重播</span></button>' +
           '<button class="pv-btn" id="pvRestart">' + window.IRIS_ICON('target', 14) + '<span>重新开始</span></button>' +
+          '<button class="pv-btn" id="pvLogBtn">' + window.IRIS_ICON('film', 14) + '<span>日志</span></button>' +
           '<button class="pv-btn pv-icon" id="pvClose" title="关闭" aria-label="关闭">' + window.IRIS_ICON('close', 15) + '</button>' +
         '</div>' +
+      '</div>' +
+      '<div class="pv-statusbar" id="pvStatus">' +
+        '<span class="pv-status-item"><b>节点</b><span id="pvStNode">—</span></span>' +
+        '<span class="pv-status-item"><b>步骤</b><span id="pvStStep">0</span></span>' +
+        '<span class="pv-status-item"><b>屏幕阶段</b><span id="pvStPhase">—</span></span>' +
+        '<span class="pv-status-item"><b>起始状态</b><span id="pvStOrigin">—</span></span>' +
+        '<span class="pv-status-item"><b>语音</b><span id="pvStVoice">—</span></span>' +
+        '<span class="pv-status-note">浏览器模拟：TTS 是否真正出声、识别置信度无法在编辑器内确认</span>' +
       '</div>' +
       '<div class="preview-stage">' +
         '<div class="preview-sky"></div>' +
@@ -84,6 +157,10 @@
           '<div class="pv-options" id="pvOptions"></div>' +
         '</div>' +
         '<div class="preview-trail" id="pvTrail"></div>' +
+        '<div class="pv-log" id="pvLog">' +
+          '<div class="pv-log-head"><span>事件日志</span><span class="pv-log-count" id="pvLogCount">0</span></div>' +
+          '<div class="pv-log-list" id="pvLogList"></div>' +
+        '</div>' +
         '<div class="pv-screens" id="pvScreensDock">' +
           '<div class="pv-screen-card">' +
             '<div class="pv-screen-cap"><span>雷达屏</span><span id="pvScreenPhase"></span></div>' +
@@ -94,16 +171,59 @@
             '<div class="tw-fit" id="pvBoard"></div>' +
           '</div>' +
         '</div>' +
-        '<div class="pv-tts-hint" id="pvTtsHint"></div>' +
         '<div class="pv-flash" id="pvFlash"></div>' +
       '</div>' +
     '</div>';
+  }
+
+  /* ------------------------------------------------------------------ 状态条与事件日志 */
+
+  function logEvent(type, text) {
+    if (!state) return;
+    state.log.push({ type: type, text: text, at: Date.now() - state.startedAt });
+    paintLog();
+  }
+
+  function paintLog() {
+    if (!root || !state) return;
+    var list = root.querySelector('#pvLogList');
+    var count = root.querySelector('#pvLogCount');
+    if (count) count.textContent = state.log.length;
+    if (!list) return;
+    var items = state.log.slice(-60);
+    list.innerHTML = items.map(function (it) {
+      var t = (it.at / 1000).toFixed(1);
+      return '<div class="pv-log-row is-' + it.type + '">' +
+        '<span class="pv-log-time">+' + t + 's</span>' +
+        '<span class="pv-log-text">' + window.IRIS_ESCAPE(it.text) + '</span>' +
+      '</div>';
+    }).join('');
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function paintStatus(node) {
+    if (!root || !state) return;
+    var set = function (id, text) {
+      var el = root.querySelector('#' + id);
+      if (el) el.textContent = text;
+    };
+    set('pvStNode', node ? (node.title || '未命名节点') : '—');
+    set('pvStStep', String(state.trail.length));
+    set('pvStPhase', (state.screen && state.screen.phase) || '—');
+    set('pvStOrigin', state.entry && state.entry.derived ? '按上游连线推定' : '塔台基础态');
+    var cfg = node ? (node.tts || {}) : {};
+    var voice = '无';
+    if (state.muted) voice = '已静音';
+    else if (cfg.mode === 'tts') voice = window.IRIS_TTS && window.IRIS_TTS.configured() ? 'TTS' : 'TTS 未配置';
+    else if (cfg.mode === 'clip') voice = '预置音频';
+    set('pvStVoice', voice);
   }
 
   function bind() {
     root.querySelector('#pvClose').addEventListener('click', function () { close(); });
     root.querySelector('#pvRestart').addEventListener('click', function () {
       state.trail = [];
+      logEvent('state', '重新从开始节点起播');
       runNode(store.mission.start, true);
     });
     root.querySelector('#pvReplay').addEventListener('click', function () {
@@ -111,9 +231,21 @@
     });
     root.querySelector('#pvMute').addEventListener('click', toggleMute);
     root.querySelector('#pvScreenBtn').addEventListener('click', toggleScreens);
+    root.querySelector('#pvLogBtn').addEventListener('click', toggleLog);
     window.addEventListener('resize', onPreviewResize);
     paintScreens();
+    paintStatus(null);
+    paintLog();
     document.addEventListener('keydown', onKey);
+  }
+
+  function toggleLog() {
+    if (!state) return;
+    state.logOpen = !state.logOpen;
+    var wrap = root.querySelector('#pvLog');
+    var btn = root.querySelector('#pvLogBtn');
+    if (wrap) wrap.classList.toggle('is-collapsed', !state.logOpen);
+    if (btn) btn.classList.toggle('is-on', state.logOpen);
   }
 
   function onPreviewResize() {
@@ -176,6 +308,7 @@
     var cfg = node.tts || {};
     if (cfg.mode !== 'tts') return;
     var text = (node.title ? node.title + '。' : '') + (node.body || '');
+    logEvent('tts', '请求 TTS 朗读（是否真正出声无法在编辑器内确认）');
     window.IRIS_TTS.speak(text, cfg).catch(function () {});
   }
 
@@ -196,13 +329,17 @@
     state.voice = null;
     state.voiceSession = null;
     hideVoiceBar();
-    if (node.screen) state.screen = M.applyScreenPatch(state.screen, node.screen);
+    if (node.screen) {
+      state.screen = M.applyScreenPatch(state.screen, node.screen);
+      logEvent('screen', '进入节点应用屏幕变化：' + (M.describeScreenPatch(node.screen) || '已设置'));
+    }
     paintScreens();
 
     if (pushTrail) {
       state.trail.push({ id: node.id, title: node.title || node.id });
       if (state.trail.length > 12) state.trail.shift();
     }
+    logEvent(node.type === 'end' ? 'end' : 'node', (node.type === 'end' ? '进入结局：' : '进入节点：') + (node.title || '未命名节点'));
 
     var panel = root.querySelector('#pvPanel');
     var options = root.querySelector('#pvOptions');
@@ -223,7 +360,7 @@
 
     root.querySelector('#pvTitle').textContent = node.title || '';
     updateTrail();
-    updateTtsHint(node);
+    paintStatus(node);
     resetPlane();
 
     if (node.type === 'end') {
@@ -422,6 +559,7 @@
     state.voice.missing = res.missing;
     state.voice.text = spoken || '';
     paintVoiceBar(node, token);
+    logEvent('voice', (res.ok ? '语音匹配 ' : '语音未匹配 ') + Math.round(res.score * 100) + '%：' + (spoken || '没有识别到语音'));
 
     var target = M.getVoiceTarget(node, res.ok ? 'ok' : 'miss');
     if (!target) return;
@@ -486,8 +624,11 @@
 
     if (option.screen) {
       state.screen = M.applyScreenPatch(state.screen, option.screen);
+      logEvent('screen', '点击选项应用屏幕变化：' + (M.describeScreenPatch(option.screen) || '已设置'));
       paintScreens();
+      paintStatus(node);
     }
+    logEvent('choice', '选择选项：' + (option.label || '未命名选项'));
 
     var actions = (option.actions || []).slice();
     var panel = root.querySelector('#pvPanel');
@@ -714,6 +855,8 @@
     var options = root.querySelector('#pvOptions');
 
     panel.classList.add('is-end');
+    logEvent('end', '结局判定：' + (node.result === 'fail' ? '失败' : '通过'));
+    paintStatus(node);
     kicker.innerHTML = '<span class="pv-end-tag ' + (node.result === 'fail' ? 'fail' : 'pass') + '">' + (node.result === 'fail' ? 'FAIL' : 'PASS') + '</span>' +
       '<span class="pv-node-index">' + String(state.trail.length).padStart(2, '0') + '</span>';
     titleEl.textContent = node.title || (node.result === 'fail' ? '训练失败' : '训练通过');
@@ -745,6 +888,7 @@
     options.appendChild(wrap);
     wrap.querySelector('[data-again]').addEventListener('click', function () {
       state.trail = [];
+      logEvent('state', '重新开始');
       runNode(store.mission.start, true);
     });
     wrap.querySelector('[data-close]').addEventListener('click', function () { close(); });
@@ -764,17 +908,6 @@
       var title = it.title.length > 8 ? it.title.slice(0, 8) + '…' : it.title;
       return (i ? '<span class="trail-arrow">›</span>' : '') + '<span class="trail-chip">' + window.IRIS_ESCAPE(title) + '</span>';
     }).join('');
-  }
-
-  function updateTtsHint(node) {
-    var el = root.querySelector('#pvTtsHint');
-    if (!el) return;
-    var cfg = node.tts || {};
-    var text = '无语音';
-    if (state.muted) text = '语音已关闭';
-    else if (cfg.mode === 'tts') text = window.IRIS_TTS.configured() ? '豆包 TTS 朗读' : 'TTS 未配置';
-    else if (cfg.mode === 'clip') text = '预置音频：' + (cfg.clip || '未命名');
-    el.innerHTML = window.IRIS_ICON(cfg.mode === 'none' || state.muted ? 'volumeOff' : 'volume', 13) + '<span>' + window.IRIS_ESCAPE(text) + '</span>';
   }
 
   window.IRIS_PREVIEW = {

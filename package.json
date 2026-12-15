@@ -1,0 +1,9 @@
+{
+  "name": "iris-level-editor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "IRIS 关卡编辑器（原生 HTML/CSS/ES5，无构建）",
+  "scripts": {
+    "test": "node test/run.js"
+  }
+}
